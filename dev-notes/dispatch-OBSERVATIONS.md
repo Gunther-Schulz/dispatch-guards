@@ -6497,3 +6497,31 @@ guard unattributed."
 tail, with dg-11 (same paragraph, same fixture) or at the
 consolidation pass booked under dg-52, whichever opens that tail
 first.
+
+## 2026-12-01 — CLASS: the claim log and the push are separated in time, and a live lane commits into the gap (n=1)
+
+**Incident + basis.** a private product repo, session fc1c7085: the desk committed
+6dce709 at 21:04:32 and its `git log origin/main..main` in the same
+command listed only that commit; the push ran in the NEXT command. The
+P4 lane (sonnet-p4-model, live in the same copy) committed 7cdb46c at
+21:04:34 (reflog), so the push published the lane's commit before the
+desk had verified it. Private remote; verified afterwards, no harm. The
+push-claim-reminder correctly denies a FUSED log+push, which forces the
+two-command form — and the two-command form is exactly where the gap
+lives while any lane is live.
+
+**Class.** A read-then-act seam on shared state (§1 "the check and the
+act belong in ONE command, or in a form that cannot act on the wrong
+object") applied to the push: `git push` names the BRANCH, so it acts on
+whatever the branch is at push time, not on what the claim log saw.
+
+**Pre-formulated fix.** While any lane is live in the copy, the desk
+pushes by explicit hash: `git push origin <claimed-sha>:refs/heads/main`
+— the claimed sha from the log output, so the push cannot carry a commit
+the log did not show. Candidate guard: push-claim-reminder notes a bare
+`git push` when a dispatch is open on the repo and suggests the hash
+form.
+
+**Consumer + drain seam.** SKILL.md §1, the push-set bullet (add the
+hash form as the live-lane case); push-claim-reminder's hook docstring at
+its next edit.
