@@ -211,3 +211,4 @@ decision: a corpus-maintenance session with its own operator GO → moot (closed
 decision: should deny() consult guard_modes globally, given a fire-rate case for demoting any of the other three lanes → moot (closed by dg-48)
 dropped: dg-5 — overtaken by afe2e71: the text or hook lane it repairs was removed
 dropped: dg-11 — overtaken by afe2e71: the text or hook lane it repairs was removed
+dropped: dg-16 — overtaken by afe2e71: the text or hook lane it repairs was removed

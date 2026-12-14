@@ -584,6 +584,16 @@ amended-blocked-by: 2026-10-07 NONE
 promote-reason: 2026-10-07 was READY under the old carrier and its premise is confirmed live today; the legacy body states design, verifier and write-set, now carried in the slots
 promoted-by: 2026-10-07 dispatch-guards-99 (opus desk, operator-delegated 2026-10-07: all decisions as the desk recommends)
 
+## dg-16
+grade: DROPPED
+requirement: PARKED 2026-08-15 — the channel lanes read the PROMPT as a flat substring haystack, and three shapes slip through — record: BACKLOG.md:599
+goal: UNKNOWN
+write-set: UNKNOWN
+done-criterion: UNKNOWN
+evidence: BACKLOG.md:599-629
+blocked-by: NONE
+blocker-moot: external the next guard fire-rate review reads the channel lane's fires and rules whether a prose channel sentence stays an accepted form; tightening the predicate before that risks denying legitimate briefs (an external event is observed by no close; this item was dropped with the wait unanswered)
+
 ## Archive (pre-migration)
 
 

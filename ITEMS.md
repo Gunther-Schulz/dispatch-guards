@@ -98,15 +98,6 @@ done-criterion: UNKNOWN
 evidence: BACKLOG.md:488-576
 blocked-by: external a real transcript of a session RECEIVING a peer handoff is in hand to define the ending turn against; the reverted build (286484a) failed on a hand-built fixture and on telling receiving from reading
 
-## dg-16
-grade: PARKED
-requirement: PARKED 2026-08-15 — the channel lanes read the PROMPT as a flat substring haystack, and three shapes slip through — record: BACKLOG.md:599
-goal: UNKNOWN
-write-set: UNKNOWN
-done-criterion: UNKNOWN
-evidence: BACKLOG.md:599-629
-blocked-by: external the next guard fire-rate review reads the channel lane's fires and rules whether a prose channel sentence stays an accepted form; tightening the predicate before that risks denying legitimate briefs
-
 ## dg-23
 grade: PARKED
 requirement: PARKED 2026-08-08 — worktree LIFECYCLE: nobody removes worktrees, and the sweep that does has no ownership predicate. Named missing evidence: whether this generalises beyond one repo, and a false-fire rate for any retirement trigger before… — record: BACKLOG.md:788
