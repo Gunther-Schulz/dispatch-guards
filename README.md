@@ -30,7 +30,7 @@ All three are model-invoked — they trigger from their descriptions;
 | `dispatch-skill-gate` | PreToolUse Agent\|Task\|Workflow | the `dispatch` skill must be loaded in the dispatching context's transcript (session-scoped) before any dispatch — replaces the old read-by-convention |
 | `agent-model-gate` | PreToolUse Agent\|Task\|Workflow | explicit `model` on generic agent types, else blocked; per-policy deny/ask tiers; Workflow launches always ask; an ask-tier dispatch *from a subagent* is denied (it returns the question). It also **repairs** the call: a missing `<model>-` name prefix is added, and the standing rules (`skills/dispatch/references/agent-rules.md`: how to report, gaps, commit safety) are appended to the brief of the generic types that can write |
 | `subagent-push-gate` | PreToolUse Bash | denies `git`/`gh` push in a subagent context — subagents commit unpushed, the dispatcher pushes after verification |
-| `push-claim-reminder` | PreToolUse Bash | compares the outgoing commits' `Claude-Session:` trailers with the running session and stays **silent when all are its own**. Commits of another session, or with no trailer, are named beside a plain push; a push fused with `git commit` or `git log` is **denied** while such a commit is already waiting. Where the pushed copy cannot be established it says so. Repositories in `push_claim_exempt` are skipped; subagent context excluded, `subagent-push-gate` already denies it |
+| `push-claim-reminder` | PreToolUse Bash | **denies a push that would carry commits this session has not seen**: another session's, unmarked ones, or its own agents' (`Claude-Agent:` trailer), as long as their hash appears nowhere in the session's transcript. The refusal lists them, so the same push passes when sent again; a `git log` read beforehand does the same. Own commits push silently, fused with a commit or not. Compared against the target remote. Where the pushed copy cannot be established it says so. `push_claim_exempt` repositories are skipped; subagent context excluded, `subagent-push-gate` already denies it |
 | `amend-gate` | PreToolUse Bash | `git commit --amend` on a shared working copy: denies it flatly in a subagent context (amend is COMMIT-granular — it can swallow a co-writer's landed commit at HEAD; make a new commit instead), reminds in the main session (check `git log -1 --format=%(trailers)` shows your own trailer before amending) |
 | `worktree-config-gate` | PreToolUse Bash | **staged, default-warn** — a shared-config write (`git remote add\|remove\|rename\|set-url\|set-head\|set-branches`, or a non-`--worktree` `git config` write) issued from inside a linked worktree, where it rewrites `.git/config` for every checkout including the main clone. `git remote` has no `--worktree` form at all, which is what makes it the trap. Worktree detection is git's own (`rev-parse --git-dir` vs `--git-common-dir`), run only after the token shape matches; the correct recipe (`git config --worktree …`) and writes aimed elsewhere (`--global`, `--system`, `--file`) never fire |
 | `message-payload-gate` | PreToolUse SendMessage | denies oversized string messages from a subagent to its dispatcher — payload belongs in a file, the message carries the pointer: an injected payload occupies the dispatcher's context for the rest of the session (it has also coincided with full prompt-cache rewrites — correlation recorded but unproven, `dev-notes/payload-cache-correlation.md`; the lane rests on context economy alone); dispatcher→subagent stays free |
@@ -165,8 +165,7 @@ have no local counterpart:
   output quality where taste matters, and what it costs you — then
   stamp it with a date and name what invalidates it (a lineup
   change, a pricing change). Add your standing decisions (review
-  default, exceptions, denied tiers) and the always-loaded seam
-  conventions routing.md's tail names, and keep all of it wherever
+  default, exceptions, denied tiers), and keep all of it wherever
   your sessions already load instructions from. The `dispatch` skill
   still does not decide *whether* to delegate — that seam fires
   before any skill loads.
@@ -235,9 +234,8 @@ works. Your corpus can word them however it likes:
   than what it found.
 - **Paraphrase drift** — a summary is a label over its body; book
   findings from the body, never from the label.
-- **Whether to dispatch** — work whose design is already settled
-  defaults to a dispatch, since the settled design is the brief
-  already written; open judgment favours staying inline. This is the
+- **Whether to dispatch** — separable pieces, a piece large enough to
+  repay an agent's start, or a fresh view worth having. This is the
   decision `dispatch` deliberately does not make for you.
 
 ## Install

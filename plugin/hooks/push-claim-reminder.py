@@ -1,45 +1,45 @@
 #!/usr/bin/env python3
-"""PreToolUse(Bash): name outgoing commits that are not this session's.
+"""PreToolUse(Bash): stop a push that would carry commits this session
+has not seen.
 
 The push set is the branch, never "my commits": on a working copy
 shared with any co-writer, `git push` publishes every local commit.
-This guard reads the outgoing commits and compares each one's
-`Claude-Session:` trailer with the running session. All ours, or
-nothing outgoing: silent.
+This guard reads the outgoing commits before the push runs.
 
-Two lanes, one question ("which outgoing commits are not marked as
-ours?"):
+ONE LANE, verb DENY. It fires when an outgoing commit is both
+- not this session's own work: another session's `Claude-Session:`
+  trailer, no such trailer, or a `Claude-Agent:` trailer (an agent this
+  session dispatched; the standing rules ask for it), and
+- not yet SHOWN to this session: its hash appears in no tool result or
+  message of the session's transcript (the commit list the harness
+  injects at session start does not count).
+The refusal lists the commits, which shows them, so the same push passes
+when it is sent again. A `git log` read beforehand, or an agent's report
+naming its commit, has the same effect. Everything else is silent.
 
-- FUSED PUSH, verb DENY. A push sharing its invocation with a
-  `git commit` or a `git log` is stopped when such a commit ALREADY
-  exists, because nobody can act on the answer once the push is
-  queued behind it. Recorded instances: 2026-08-05, a
-  `git commit … && git push` published two peer commits; 2026-09-12, a
-  `git log` / `git push` pair published a foreign commit that carried
-  no trailer, which is why an unmarked commit stops it too. Until
-  2026-12-14 the lane denied EVERY fused push (185 fires in 152
-  sessions), against an operator for whom "commit" means commit and
-  push. Narrowed, not re-staged: the deny record carries over.
-- PLAIN PUSH, verb CONTEXT. The same commits are named in
-  additionalContext. It reaches the model beside the push's own
-  result, so it reports and does not stop. Until 2026-12-14 this lane
-  reminded on every push (2,261 times in 159 sessions) without
-  looking at the commits.
+The rule it computes is the old claim check: read the outgoing commits,
+then decide, in two commands. Recorded instances: 2026-08-05, a
+`git commit … && git push` published two peer commits; 2026-09-12, a
+`git log` and `git push` in one command published a foreign commit that
+carried no trailer. Until 2026-12-14 the guard denied every push sharing
+a command with a commit or a log (185 fires in 152 sessions, against an
+operator for whom "commit" means commit and push) and reminded on every
+other push (2,261 times in 159 sessions) without looking at the commits.
 
 Whose commit is it: the trailer's last path segment against the
-session's own ids, which are the `remote_session_change` records of
-the payload's transcript (a resumed session has several) and the
-payload's session_id.
-As of 2026-12-14. A commit with no trailer is NAMED, never assumed to
-be ours: subagents write the trailer unreliably.
+session's own ids, the `remote_session_change` records of its transcript
+(a resumed session has several) and the payload's session_id, as of
+2026-12-14. A commit with no trailer is never assumed to be ours.
 
-Outgoing: commits reachable from what is pushed and from no
-remote-tracking branch, read at hook time. A deletion and a dry run
-publish nothing.
+Outgoing: commits reachable from what is pushed and from no tracking
+branch of the TARGET remote, so a commit that is already on a private
+remote still counts for a public one. A deletion and a dry run publish
+nothing.
 
-Three answers. Where the pushed copy cannot be established (an
-unresolvable variable, a directory that is no repository, git failing)
-the guard says so in one line of context and never denies on it.
+COULD NOT VERIFY, verb CONTEXT, never a deny: the pushed copy or
+revision cannot be established (an unknown variable, a relocated git
+directory, git failing), or the same command moves the branch first
+(checkout, merge, cherry-pick, rebase, pull, reset). One line says so.
 
 Site policy `push_claim_exempt` lists repositories whose owner pushes
 everything local on purpose; the guard is silent there.
@@ -47,9 +47,12 @@ everything local on purpose; the guard is silent there.
 Subagent context is excluded: subagent-push-gate denies those pushes.
 
 Accepted residue:
+- Shown is not judged: a hash that scrolled by in some output counts.
 - A commit landing between the hook's read and the push is not seen.
-  While another writer is live, push by hash:
+  While another writer is live, push the hash that was read:
   `git push origin <sha>:refs/heads/<branch>`.
+- An agent's commit without the `Claude-Agent:` trailer but with the
+  session's own reads as this session's.
 - A push inside a quoted string (`bash -c "git push"`, `"$(…)"`), in
   an alias or in a script is not read.
 - `cd` inside a subshell is taken to persist.
@@ -61,6 +64,7 @@ Fail-open on parse errors; the --test bite-test is the compensation.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -69,19 +73,19 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from _dispatch_common import (deny, fire_log, is_subagent,  # noqa: E402
+from _dispatch_common import (fire, fire_log, is_subagent,  # noqa: E402
                               policy, remote_session_ids)
 
 _SOURCE = "dispatch-guards/push-claim-reminder"
 _GIT_TIMEOUT = 5.0
-_MAX_NAMED = 10
+_MAX_NAMED = 20
 
 # Heredoc opener: `<<` (optionally `<<-`) then the delimiter word,
 # bare or single/double quoted. No space is allowed between the
 # operator and the word — `a << b` in an arithmetic expression must
 # not read as an opener and swallow the rest of the command.
 _HEREDOC_OPEN_RE = re.compile(
-    r"<<-?(?:'([^']*)'|\"([^\"]*)\"|([A-Za-z_][A-Za-z0-9_]*))")
+    r"(?<!<)<<(?!<)-?(?:'([^']*)'|\"([^\"]*)\"|([A-Za-z_][A-Za-z0-9_]*))")
 
 
 def strip_heredoc_bodies(cmd: str) -> str:
@@ -128,9 +132,15 @@ _ASSIGN = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
 _VAR = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 _REDIRECT = re.compile(r"^\d*(?:>>?|<)")
 # Words that leave the next word in command position.
-_TRANSPARENT = frozenset({"command", "time", "nohup", "exec", "env", "sudo",
-                          "do", "then", "else", "if", "while", "until",
+_TRANSPARENT = frozenset({"do", "then", "else", "if", "while", "until",
                           "!", "{"})
+# Commands that run another command, after options of their own.
+_WRAPPERS = frozenset({"command", "time", "nohup", "exec", "env", "sudo",
+                       "timeout", "nice", "ionice", "setsid", "stdbuf"})
+_WRAPPER_ARG = re.compile(r"^(?:-.*|[\d.]+[smhd]?|\w+=.*)$")
+# Subcommands that move the branch a later push in the command sends.
+_MOVES_HEAD = frozenset({"checkout", "switch", "merge", "cherry-pick",
+                         "rebase", "pull", "reset", "revert", "am"})
 _GIT_GLOBAL_WITH_ARG = frozenset({"-C", "-c", "--git-dir", "--work-tree",
                                   "--namespace", "--exec-path",
                                   "--config-env"})
@@ -138,11 +148,33 @@ _PUSH_OPT_WITH_ARG = frozenset({"-o", "--push-option", "--repo",
                                 "--receive-pack", "--exec"})
 
 
+def strip_comments(cmd: str) -> str:
+    """`cmd` without shell comments: an unquoted `#` that starts a word,
+    to the end of its line."""
+    out, quote, i = [], None, 0
+    while i < len(cmd):
+        c = cmd[i]
+        if c == "\\" and quote != "'" and i + 1 < len(cmd):
+            out.append(cmd[i:i + 2])
+            i += 2
+            continue
+        if quote:
+            quote = None if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif c == "#" and (i == 0 or cmd[i - 1] in " \t\n;&|("):
+            end = cmd.find("\n", i)
+            i = len(cmd) if end == -1 else end
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
 def _tokens(cmd: str) -> list:
     """Shell words and separator runs. Raises ValueError on quoting
     that does not parse."""
-    cmd = strip_heredoc_bodies(cmd).replace("\\\n", " ")
-    cmd = re.sub(r"(?m)^\s*#.*$", "", cmd)         # comment lines
+    cmd = strip_comments(strip_heredoc_bodies(cmd)).replace("\\\n", " ")
     cmd = re.sub(r"\d*>&\d|&>>?", " > ", cmd.replace("2>&1", " "))
     lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()\n")
     lex.whitespace = " \t\r"
@@ -180,13 +212,31 @@ def _expand(word: str, env: dict) -> str | None:
     return os.path.expanduser(word)
 
 
-def read_command(cmd: str, cwd: str) -> tuple:
-    """(pushes, fused). Each push is (directory or None, argument list);
-    fused is True when a `git commit` or `git log` runs in the same
-    command. Raises ValueError when the quoting does not parse."""
+def _skip_wrappers(words: list) -> list:
+    """The words from the wrapped command on. Unchanged when what
+    follows the wrapper cannot be told from its arguments."""
+    while words and os.path.basename(words[0]) in _WRAPPERS:
+        i, after_option = 1, False
+        while i < len(words):
+            if _WRAPPER_ARG.match(words[i]):
+                after_option = words[i].startswith("-")
+            elif after_option and os.path.basename(words[i]) not in (
+                    "git", "gh", *_WRAPPERS):
+                after_option = False        # that option's value
+            else:
+                break
+            i += 1
+        words = words[i:]
+    return words
+
+
+def read_command(cmd: str, cwd: str) -> list:
+    """Every push in `cmd`: (directory or None, argument list, whether
+    an earlier part of the command moved the branch). Raises ValueError
+    when the quoting does not parse."""
     env = {"HOME": os.path.expanduser("~")}
     here: str | None = cwd
-    pushes, fused = [], False
+    pushes, moved, relocated = [], False, False
 
     def into(base, word):
         target = _expand(word, env)
@@ -201,29 +251,33 @@ def read_command(cmd: str, cwd: str) -> tuple:
         while i < len(seg):
             m = _ASSIGN.match(seg[i])
             if m:
+                relocated |= m.group(1) in ("GIT_DIR", "GIT_WORK_TREE")
                 value = _expand(m.group(2), env)
                 env.pop(m.group(1), None)
                 if value is not None:
                     env[m.group(1)] = value
-            elif seg[i] == "timeout":
-                i += 1
-                while i < len(seg) and seg[i].startswith("-"):
-                    i += 1
+            elif seg[i] == "export":
+                pass
             elif seg[i] not in _TRANSPARENT:
                 break
             i += 1
-        words = seg[i:]
+        relocated |= any(w.startswith(("GIT_DIR=", "GIT_WORK_TREE="))
+                         for w in seg[i:])
+        words = _skip_wrappers(seg[i:])
         if not words:
             continue
-        if words[0] == "for" and len(words) > 1:
+        name = os.path.basename(words[0])
+        if name == "for" and len(words) > 1:
             env.pop(words[1], None)
-        elif words[0] == "cd":
+        elif name in ("cd", "pushd"):
             args = [w for w in words[1:] if w != "--"]
             here = into(here, args[0]) if args else env["HOME"]
-        elif words[0] == "gh" and "--push" in words:
-            pushes.append((here, []))
-        elif words[0] == "git":
-            where, j = here, 1
+        elif name == "popd":
+            here = None
+        elif name == "gh" and "--push" in words:
+            pushes.append((here, [], moved))
+        elif name == "git":
+            where, j = None if relocated else here, 1
             while j < len(words) and words[j].startswith("-"):
                 if words[j].split("=", 1)[0] in ("--git-dir", "--work-tree"):
                     where = None
@@ -233,23 +287,23 @@ def read_command(cmd: str, cwd: str) -> tuple:
                     j += 1
                 j += 1
             verb = words[j] if j < len(words) else None
-            if verb in ("commit", "log"):
-                fused = True
+            if verb in _MOVES_HEAD:
+                moved = True
             elif verb == "push":
-                pushes.append((where, words[j + 1:]))
-    return pushes, fused
+                pushes.append((where, words[j + 1:], moved))
+    return pushes
 
 
-def pushed_revisions(args: list) -> list:
-    """git-log revision arguments for what a `git push` sends. Empty
-    when it publishes no commit (a dry run, a deletion)."""
+def pushed(args: list) -> tuple:
+    """(remote or None, git-log revision arguments) of a `git push`. The
+    revisions are empty when it publishes no commit."""
     plain, revs, i = [], [], 0
     while i < len(args):
         a = args[i]
         if _REDIRECT.match(a):
             i += 1 if re.match(r"^\d*(?:>>?|<)$", a) else 0
         elif a in ("-n", "--dry-run", "-d", "--delete"):
-            return []
+            return None, []
         elif a in ("--all", "--branches", "--mirror"):
             revs.append("--branches")
         elif a in _PUSH_OPT_WITH_ARG:
@@ -257,12 +311,14 @@ def pushed_revisions(args: list) -> list:
         elif not a.startswith("-"):
             plain.append(a)
         i += 1
-    specs = plain[1:]                    # plain[0] is the remote
-    for s in specs:
-        src = s.lstrip("+").split(":", 1)[0]
+    remote, specs = (plain[0] if plain else None), plain[1:]
+    for spec in specs:
+        src, _, dst = spec.lstrip("+").partition(":")
         if src:
             revs.append(src)
-    return revs if revs or specs else ["HEAD"]
+        elif not dst:
+            revs.append("--branches")       # `:` pushes matching branches
+    return remote, revs if revs or specs else ["HEAD"]
 
 
 # ── Reading the repository ───────────────────────────────────────────
@@ -298,81 +354,149 @@ def own_ids(payload: dict) -> set:
     return {i for i in ids if i}
 
 
-def not_ours(directory: str, revs: list, ids: set) -> tuple | None:
-    """(entries, outgoing count) for outgoing commits not marked as this
-    session's, or None = could not read them."""
-    out = _git(directory, "log", "-z", "--format=%h%x1f%s%x1f"
-               "%(trailers:key=Claude-Session,valueonly,separator=%x20)",
-               *revs, "--not", "--remotes", "--")
+def _target_remote(directory: str, named: str | None) -> str | None:
+    """The remote a push goes to, or None when it has no tracking name
+    (a URL)."""
+    remotes = (_git(directory, "remote") or "").split()
+    if named:
+        return named if named in remotes else None
+    branch = (_git(directory, "symbolic-ref", "--short", "HEAD") or "").strip()
+    for key in (f"branch.{branch}.pushRemote", "remote.pushDefault",
+                f"branch.{branch}.remote"):
+        value = (_git(directory, "config", "--get", key) or "").strip()
+        if value in remotes:
+            return value
+    return "origin" if "origin" in remotes else None
+
+
+def not_ours(directory: str, remote: str | None, revs: list,
+             ids: set) -> tuple | None:
+    """([(hash, line)], outgoing count) for outgoing commits that are not
+    this session's own work, or None = could not read them."""
+    known = [f"--remotes={remote}"] if remote else []
+    out = _git(directory, "log", "-z", "--format=%H%x1f%s%x1f%B", *revs,
+               *(["--not", *known] if known else []), "--")
     if out is None:
         return None
-    rows = [r.split("\x1f") for r in out.split("\0") if r.strip()]
+    rows = [r.split("\x1f", 2) for r in out.split("\0") if r.strip()]
     named = []
-    for sha, subject, trailer in rows:
-        writers = {w.rstrip("/").rsplit("/", 1)[-1] for w in trailer.split()}
-        if writers & ids:
+    for sha, subject, body in rows:
+        writers = {w.rstrip("/").rsplit("/", 1)[-1]
+                   for w in _SESSION_LINE.findall(body)}
+        agents = _AGENT_LINE.findall(body)
+        if writers & ids and not agents:
             continue
-        whose = ("session " + ", ".join(sorted(writers)) if writers
-                 else "no session trailer")
-        named.append(f"{sha} {subject[:60]} ({whose})")
+        if writers & ids:
+            whose = f"your agent {agents[-1]}"
+        elif writers:
+            whose = "session " + ", ".join(sorted(writers))
+        else:
+            whose = "no session trailer"
+        named.append((sha, f"{sha[:9]} {subject[:60]} ({whose})"))
     return named, len(rows)
+
+
+_SESSION_LINE = re.compile(r"^Claude-Session:\s*(\S+)", re.M)
+_AGENT_LINE = re.compile(r"^Claude-Agent:\s*(\S+)", re.M)
+
+
+def unseen(named: list, payload: dict) -> list:
+    """The entries whose hash occurs in no conversation record (tool
+    results, messages, the session's own calls). Context the harness
+    injects does not count: it lists the recent commits of the starting
+    directory in every session, read or not. A transcript that cannot be
+    read has shown nothing."""
+    keys = {sha: sha[:7].encode() for sha, _ in named}
+    mark = set_mark(named).encode()
+    try:
+        with open(payload.get("transcript_path") or "", "rb") as f:
+            for line in f:
+                hits = [s for s, k in keys.items() if k in line]
+                if not (hits or mark in line) or not _is_conversation(line):
+                    continue
+                if mark in line:
+                    return []
+                for sha in hits:
+                    if re.search(rb"(?<![0-9a-f])" + keys[sha], line):
+                        del keys[sha]
+                if not keys:
+                    return []
+    except OSError:
+        pass
+    return [e for e in named if e[0] in keys]
+
+
+def _is_conversation(line: bytes) -> bool:
+    try:
+        return json.loads(line).get("type") in ("user", "assistant")
+    except (ValueError, AttributeError):
+        return False
+
+
+def set_mark(named: list) -> str:
+    """One name for a whole set of commits, so that a refusal which
+    listed only the first of many still counts as having shown them."""
+    digest = hashlib.sha256("".join(sorted(s for s, _ in named)).encode())
+    return "push-set-" + digest.hexdigest()[:12]
 
 
 # ── Verdict ──────────────────────────────────────────────────────────
 
 def check(payload: dict) -> tuple | None:
-    """(kind, text), kind in {"deny", "context", "unverified"}, or None
-    = stay silent."""
+    """(kind, text), kind in {"deny", "unverified"}, or None = stay
+    silent."""
     if payload.get("tool_name") != "Bash" or is_subagent(payload):
         return None
     cmd = (payload.get("tool_input") or {}).get("command", "") or ""
     if "push" not in cmd:
         return None
     unread = ("Push check: could not read which commits go out ({}). If "
-              "another session or agent works in that copy, check "
-              "`git log @{{u}}..` there.")
+              "another session or agent works in that copy, look at what "
+              "was pushed.")
     try:
-        pushes, fused = read_command(cmd, payload.get("cwd") or os.getcwd())
+        pushes = read_command(cmd, payload.get("cwd") or os.getcwd())
     except ValueError:
         if not re.search(r"\bgit\b[^\n;&|]*\spush\b",
                          strip_heredoc_bodies(cmd)):
             return None
         return "unverified", unread.format("the quoting does not parse")
     ids, found, failed = None, [], None
-    for directory, args in pushes:
-        revs = pushed_revisions(args)
+    for directory, args, moved in pushes:
+        remote, revs = pushed(args)
         if not revs:
             continue
         if directory is None or any("$" in r for r in revs):
-            failed = "the command names it through a variable"
+            failed = "the command names it through a variable or option"
             continue
         if is_exempt(directory):
             continue
         if ids is None:
             ids = own_ids(payload)
-        answer = not_ours(directory, revs, ids)
+        answer = not_ours(directory, _target_remote(directory, remote),
+                          revs, ids)
         if answer is None:
             failed = f"git could not answer in {directory}"
-        elif answer[0]:
-            found.append((directory, *answer))
+            continue
+        if moved:
+            failed = "the same command moves the branch first"
+        named, total = answer
+        if unseen(named, payload):
+            found.append((directory, named, total))
     if found:
         lines = []
         for directory, named, total in found:
             lines.append(f"{directory}: {len(named)} of {total} outgoing "
-                         "commits are not marked as this session's:")
-            lines += [f"  {n}" for n in named[:_MAX_NAMED]]
+                         "commits are not your own work")
+            lines += [f"  {line}" for _, line in named[:_MAX_NAMED]]
             if len(named) > _MAX_NAMED:
-                lines.append(f"  … and {len(named) - _MAX_NAMED} more")
-        listing = "\n".join(lines)
-        if fused:
-            return "deny", (
-                f"This push would also publish work already waiting in "
-                f"{listing}\nIf those commits are meant to go out, commit "
-                "first and push in a separate command. If not, leave the "
-                "push and tell the user whose work is waiting.")
-        return "context", (
-            f"Push check. In {listing}\nIf this was not meant to publish "
-            "them, tell the user.")
+                lines.append(f"  … and {len(named) - _MAX_NAMED} more "
+                             f"({set_mark(named)})")
+        return "deny", (
+            "This push would publish commits you have not looked at.\n"
+            + "\n".join(lines) +
+            "\nIf they are meant to go out, send the push again; it passes "
+            "now that you have seen them. If not, do not push, and tell the "
+            "user whose work is waiting.")
     if failed:
         return "unverified", unread.format(failed)
     return None
@@ -388,7 +512,8 @@ def main() -> int:
         return 0
     kind, text = verdict
     if kind == "deny":
-        deny(text, source=_SOURCE, payload=payload)  # prints and exits
+        # mode-aware since 2026-12-14 (dg-48): a site can demote it
+        fire(text, source=_SOURCE, payload=payload)  # prints and exits
     fire_log(_SOURCE, kind, text, payload)
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
@@ -458,32 +583,44 @@ def _selftest() -> None:
 
     fused = "git commit -qm x && git push"
 
-    # Own commits, under either id of a resumed session: silent.
+    def show(text):
+        with transcript.open("a") as f:
+            f.write(json.dumps({"type": "user", "message": text}) + "\n")
+
+    def head(d, rev="HEAD"):
+        return subprocess.run(["git", "-C", str(d), "rev-parse", rev],
+                              capture_output=True, text=True).stdout.strip()
+
+    # Own commits, under either id of a resumed session, and one whose
+    # trailer git itself does not parse as one: silent.
     own = repo("own")
     assert ask("git push", own) is None          # nothing outgoing
     commit(own, "mine", "session_me")
     commit(own, "mine before the resume", "session_old")
+    commit(own, "mine\n\nClaude-Session: https://claude.ai/code/session_me"
+                "\n\nReviewed-by: x")
     for cmd in ("git push", fused, "git log origin/main..main; git push"):
         assert ask(cmd, own) is None, cmd
 
-    # A planted foreign commit: named by a plain push, stops a fused one.
-    foreign = repo("foreign")
+    # A planted foreign commit, an unmarked one, an own agent's one.
+    foreign, bare, agent = repo("foreign"), repo("bare"), repo("agent")
     commit(foreign, "mine", "session_me")
     commit(foreign, "theirs", "session_peer")
-    k, text = ask("git push", foreign)
-    assert k == "context" and "1 of 2 outgoing" in text, text
-    assert "theirs (session session_peer)" in text, text
-    assert "mine" not in text.replace("theirs", ""), text
-    # ...and an unmarked one is named, never taken as ours.
-    bare = repo("bare")
     commit(bare, "unmarked")
-    k, text = ask("git push origin main", bare)
-    assert k == "context" and "unmarked (no session trailer)" in text, text
+    commit(agent, "by agent\n\nClaude-Agent: sonnet-x", "session_me")
+    for d, want in ((foreign, "theirs (session session_peer)"),
+                    (bare, "unmarked (no session trailer)"),
+                    (agent, "by agent (your agent sonnet-x)")):
+        k, text = ask("git push origin main", d)
+        assert k == "deny" and want in text, text
+        assert "1 of " in text and head(d)[:9] in text, text
+    assert "mine" not in ask("git push", foreign)[1]
 
     for d in (foreign, bare):
         for cmd in (
-            fused,
-            "git add -A && git commit -m x && git push origin main",
+            fused, "git push && git log -1 --oneline",
+            "git add -A && git commit -m x && git push origin main # publish",
+            'git commit -m "x\n\n# heading" && git push',
             # 2026-09-12, the newline-separated log and push
             f"cd {d}\ngit log origin/HEAD..HEAD --format='%h %an %s'\n"
             "git push 2>&1 | tail -3",
@@ -493,34 +630,58 @@ def _selftest() -> None:
             "timeout 580 git push origin main 2>&1 | tail -12; "
             "echo \"exit=${pipestatus[1]}\"",
             "git commit -F - <<'EOF' && git push origin main\nbody\nEOF\n",
+            # a here-string is no heredoc
+            'wc -l <<<"$out"\ngit commit -qm x\ngit push',
+            "timeout -k 5 60 git push", "/usr/bin/git push", "nice git push",
+            "sudo -u g git push", "env -u X git push", "env A=b git push",
+            "command git push # it's fine", "git push origin :",
         ):
             assert kind(cmd, d) == "deny", (d.name, cmd)
 
-    # Which copy: cd, -C, ~, variables. cwd itself is clean throughout.
+    # Which copy: cd, pushd, -C, ~, variables. cwd is clean throughout.
     for cmd in (f"cd {foreign} && git push", f"git -C {foreign} push -q",
+                f"pushd {foreign} && git push",
                 f"cd {tmp}; cd foreign && git push",
                 f"X={foreign}; git -C \"$X\" push",
                 f"git -C {own} push; git -C ${{X:-}} status; "
                 f"git -C {foreign} push"):
-        assert kind(cmd, own) == "context", cmd
+        assert kind(cmd, own) == "deny", cmd
     assert kind(f"cd {own} && git push", foreign) is None
 
     # What is sent: only the named revision counts.
     git(foreign, "branch", "mine-only", "HEAD~1")
     assert ask("git push origin mine-only", foreign) is None
     assert ask("git push origin HEAD~1:refs/heads/main", foreign) is None
-    assert kind("git push origin HEAD:main 2>/dev/null", foreign) == "context"
-    assert kind("git push --all", foreign) == "context"
+    assert kind("git push origin HEAD:main 2>/dev/null", foreign) == "deny"
+    assert kind("git push --all", foreign) == "deny"
     assert ask("git push --dry-run", foreign) is None
     assert ask("git push origin :old", foreign) is None
     assert ask("git push origin --delete old", foreign) is None
 
+    # Where it goes: already on a private remote, not on the public one.
+    two = repo("two")
+    git(tmp, "init", "-q", "--bare", "public.git")
+    git(two, "remote", "add", "public", str(tmp / "public.git"))
+    git(two, "push", "-q", "public", "main")
+    commit(two, "theirs, secret", "session_peer")
+    git(two, "push", "-q", "origin", "main")
+    assert ask("git push origin main", two) is None
+    assert kind("git push public main", two) == "deny"
+    assert ask("git push", two) is None
+    git(two, "config", "branch.main.pushRemote", "public")
+    assert kind("git push", two) == "deny"
+
     # Could not verify: said, never a deny, never silence.
     for cmd in ("for r in a b; do git -C $r push; done",
                 "git commit -m x; git -C $UNKNOWN push",
-                f"git -C {tmp}/nowhere push",
-                "git push origin $SHA:main"):
-        assert kind(cmd, foreign) == "unverified", cmd
+                f"git -C {tmp}/nowhere push", "git push origin $SHA:main",
+                f"GIT_DIR={foreign}/.git git push",
+                f"env GIT_DIR={foreign}/.git git push"):
+        assert kind(cmd, own) == "unverified", cmd
+    for verb in ("checkout x", "switch x", "merge x", "cherry-pick x",
+                 "pull --rebase", "rebase x", "reset --hard x"):
+        assert kind(f"git {verb} && git push", own) == "unverified", verb
+    assert ask("git push && git checkout x", own) is None
     assert kind("echo it's; git push", foreign) == "unverified"
 
     # Text that mentions a push is not one. Run where a push WOULD fire.
@@ -537,8 +698,8 @@ def _selftest() -> None:
                 "git commit -F - <<'EOF'\nnotes: it's\ngit push\nEOF\n",
                 "git commit -F - <<'EOF'\nunterminated\ngit push\n"):
         assert ask(cmd, foreign) is None, cmd
-    assert kind("cat > n <<'EOF'\nbody\nEOF\ngit push", foreign) == "context"
-    assert kind("gh pr create --push", foreign) == "context"
+    assert kind("cat > n <<'EOF'\nbody\nEOF\ngit push", foreign) == "deny"
+    assert kind("gh pr create --push", foreign) == "deny"
 
     # Not this guard's calls.
     assert ask("git push", foreign, agent_id="a1") is None
@@ -549,17 +710,18 @@ def _selftest() -> None:
 
     # An exempt repository is silent, its worktree too; others are not.
     git(foreign, "worktree", "add", "-q", str(tmp / "wt"), "-b", "wt")
-    assert kind("git push", tmp / "wt") == "context"
+    assert kind("git push", tmp / "wt") == "deny"
     (tmp / "policy.json").write_text(
         json.dumps({"push_claim_exempt": [str(foreign)]}))
     common._reset_policy_cache()
     assert ask("git push", foreign) is None and ask(fused, foreign) is None
     assert ask("git push", tmp / "wt") is None
-    assert kind("git push", bare) == "context"
+    assert kind("git push", bare) == "deny"
     (tmp / "policy.json").unlink()
     common._reset_policy_cache()
 
-    # End to end: the emitted JSON and the fire record.
+    # End to end: the emitted JSON and the fire record. The refusal is
+    # what shows the commits, so the same push then passes.
     def run(cmd, d):
         p = json.dumps({"tool_name": "Bash", "cwd": str(d),
                         "transcript_path": str(transcript),
@@ -567,19 +729,41 @@ def _selftest() -> None:
         return subprocess.run([sys.executable, os.path.realpath(__file__)],
                               input=p, capture_output=True, text=True).stdout
 
+    assert run("git push", own) == "" and run(fused, own) == ""
     j = json.loads(run(fused, foreign))
     reason = j["hookSpecificOutput"]["permissionDecisionReason"]
     assert j["hookSpecificOutput"]["permissionDecision"] == "deny"
     assert reason.startswith(f"[{_SOURCE}] ") and j["systemMessage"] == reason
     # a Bash deny says that nothing in the chained command ran
     assert common._CHAIN_NOTE in reason, reason
-    j = json.loads(run("git push", foreign))
-    assert "permissionDecision" not in j["hookSpecificOutput"]
-    assert "theirs" in j["hookSpecificOutput"]["additionalContext"]
-    assert run("git push", own) == "" and run(fused, own) == ""
+    show("a" + head(foreign))                 # inside a longer hex run
+    with transcript.open("a") as f:           # injected, not read
+        f.write(json.dumps({"type": "attachment", "attachment": {
+            "type": "session_context",
+            "text": "Recent commits: " + head(foreign)[:7]}}) + "\n")
+    assert run("git push", foreign) != ""
+    show(reason)
+    assert run("git push", foreign) == "" and run(fused, foreign) == ""
+    assert "unmarked" in run("git push", bare)     # only what was shown
+    commit(foreign, "theirs again", "session_peer")
+    assert "theirs again" in run("git push", foreign)
+    show(f"{head(bare)[:7]} unmarked")             # a plain git log
+    assert run("git push", bare) == ""
+    # More than the refusal can list: its set name stands for them all.
+    for n in range(_MAX_NAMED + 1):
+        commit(agent, f"c{n}")
+    text = json.loads(run("git push", agent))["systemMessage"]
+    assert "more (push-set-" in text, text
+    show(text)
+    assert run("git push", agent) == ""
     modes = [json.loads(ln)["mode"] for ln in
              (tmp / "fires.jsonl").read_text().splitlines()]
-    assert modes == ["deny", "context"], modes
+    assert set(modes) == {"deny"} and len(modes) == 5, modes
+    # a site can demote the lane
+    (tmp / "policy.json").write_text(
+        json.dumps({"guard_modes": {"push-claim-reminder": "off"}}))
+    commit(bare, "another")
+    assert run("git push", bare) == ""
     print("push-claim-reminder: all tests passed")
 
 

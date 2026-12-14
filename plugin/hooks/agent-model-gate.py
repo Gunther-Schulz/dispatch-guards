@@ -30,7 +30,9 @@ Lanes, in order:
 - STANDING RULES, verb REWRITE (2026-12-14). The dispatch skill's
   `references/agent-rules.md` is appended to the prompt of the generic
   types that can write (RULED_TYPES), once, with the session's own
-  `Claude-Session:` trailer and the site's message limit filled in. It
+  `Claude-Session:` trailer, the agent's name for `Claude-Agent:` (the
+  push check tells agents' commits by it) and the site's message limit
+  filled in. It
   replaces brief-reminder, which denied a brief until the dispatcher had
   pasted a tail, and the hooks that nagged about the report. Delivery is
   what this secures, never obedience.
@@ -63,6 +65,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from _dispatch_common import (ask, deny, doc_ref, fire_log,  # noqa: E402
                               is_subagent, policy, remote_session_ids)
+from _dispatch_common import _DEFAULTS as DEFAULT_POLICY  # noqa: E402
 
 _SOURCE = "dispatch-guards/agent-model-gate"
 
@@ -78,8 +81,8 @@ _RULES_PATH = os.path.normpath(os.path.join(
 _RULES_MARK = "Standing rules for this job"
 
 
-def standing_rules(payload: dict) -> str | None:
-    """references/agent-rules.md with its two placeholders filled, or
+def standing_rules(payload: dict, name: str) -> str | None:
+    """references/agent-rules.md with its placeholders filled, or
     None when the file cannot be read. Read at fire time, so the text
     has one home."""
     try:
@@ -90,11 +93,15 @@ def standing_rules(payload: dict) -> str | None:
     ids = remote_session_ids(payload)
     trailer = (f"and `Claude-Session: https://claude.ai/code/{ids[-1]}`."
                if ids else "and any other trailer you were given.")
-    return (text.replace("{max_chars}", f"{policy()['max_message_chars']:,}")
+    limit = policy()["max_message_chars"]
+    if not isinstance(limit, int) or limit <= 0:    # as the payload gate
+        limit = DEFAULT_POLICY["max_message_chars"]
+    return (text.replace("{max_chars}", f"{limit:,}")
+            .replace("{agent_name}", name)
             .replace("{session_trailer}", trailer))
 
 
-def with_rules(tool_input: dict, payload: dict) -> str | None:
+def with_rules(tool_input: dict, payload: dict, name: str) -> str | None:
     """The prompt with the standing rules appended, or None = leave it
     (a type that gets none, no prompt, rules already there, or rules
     unreadable)."""
@@ -103,7 +110,7 @@ def with_rules(tool_input: dict, payload: dict) -> str | None:
             or not isinstance(prompt, str) or not prompt.strip()
             or _RULES_MARK in prompt):
         return None
-    rules = standing_rules(payload)
+    rules = standing_rules(payload, name)
     return f"{prompt.rstrip()}\n\n{rules}" if rules else None
 
 
@@ -400,7 +407,7 @@ def main() -> int:
             fire_log(_SOURCE, "rewrite",
                      f"Model gate: rewrote name {old_name!r} -> "
                      f"{new_name!r}.", payload)
-        prompt = with_rules(tool_input, payload)
+        prompt = with_rules(tool_input, payload, new_input["name"])
         if prompt is not None:
             new_input["prompt"] = prompt
     changed = new_input != tool_input
@@ -673,6 +680,13 @@ if __name__ == "__main__":
         assert "Claude-Session: https://claude.ai/code/session_now`" in _p
         assert "session_old" not in _p and "{" not in _p, _p
         assert "8,000 characters" in _p, _p
+        assert "`Claude-Agent: opus-fix-tests`" in _p, _p
+        with tempfile.NamedTemporaryFile("w", suffix=".json",
+                                         delete=False) as _bad:
+            _bad.write('{"max_message_chars": "9", "ask_models": ["fable"]}')
+        assert _gate({"model": "fable", "prompt": "Y"}, cfg=_bad.name)[
+            "permissionDecision"] == "ask"     # a malformed limit never
+        #                                        costs the dialog
         # a second pass over the repaired call changes nothing
         assert _gate(_h["updatedInput"], transcript_path=_tr) is None
         assert "Claude-Session" not in _gate(

@@ -118,8 +118,9 @@ def reminder_text() -> str:
         f"Amend starting ({doc_ref('Shared working copy')}): amend rewrites whatever "
         "commit is at HEAD, not necessarily yours. On a working copy "
         "any co-writer (agent, peer session) has touched, run `git log "
-        "-1 --format=%(trailers)` first and confirm HEAD carries your "
-        "own trailer before amending; otherwise make a new commit."
+        "-1 --format=%(trailers)` first and confirm HEAD is a commit "
+        "you made yourself: your session's trailer and no "
+        "`Claude-Agent:` line. Otherwise make a new commit."
     )
 
 

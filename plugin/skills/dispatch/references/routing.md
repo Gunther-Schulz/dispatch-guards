@@ -106,18 +106,14 @@ The evidence:
   instructed "double-check yourself" prose everywhere (source: the
   site corpus's fresh-context verification rule, Insurance).
 
-Site-overlay slots — the ranked model table with its staleness
-stamp, which model each role names, pool/cost bindings, standing
-exceptions — are filled by the `## Site overlay` section below
-(relocated from the site corpus 2026-09-10 on the corpus-relocation
-ablation's verdict; record: dotfiles
-claude/records/corpus-relocation-2026-09-10/). Still corpus-side by
-necessity: the always-loaded SEAM conventions that fire before this
-skill loads — the route line naming "dispatching to <model> — <tier
-basis>" or "inline: <why>", the intake gauge, the brief-family
-dispatch default, and the standing tier defaults — an inline route
-never loads this skill at all (the ablation's intake arms held on
-those retained lines alone).
+Site-overlay slots — the ranked model table with its staleness stamp,
+which model each role names, pool/cost bindings, standing exceptions
+— are filled by the `## Site overlay` section below (relocated from
+the site corpus 2026-09-10 on the corpus-relocation ablation's
+verdict; record: dotfiles
+claude/records/corpus-relocation-2026-09-10/). Whether to dispatch at
+all, and the standing tier defaults, stay corpus-side: an inline
+route never loads this skill.
 
 ## Site overlay — this installation's bindings (win on conflict)
 
@@ -127,7 +123,7 @@ file's core/overlay split.
 
 Consumed at dispatch-compose and tier-choice moments, which this
 skill's gate-forced load precedes. The site corpus keeps the
-intake-seam conventions and the standing defaults (sonnet for
+standing defaults (sonnet for
 brief-covered execution and discovery; site roles: cheapest daily
 tier = sonnet, review tier = opus, top tier = fable) and points
 here for everything below.

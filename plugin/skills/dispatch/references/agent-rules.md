@@ -13,6 +13,11 @@ brief above wins where it says otherwise):
 - If a decision, a file or a value is missing, do not guess. Finish
   what does not depend on it and report the gap. Do not wait for an
   answer: messages may reach you only after your turn.
+- If the brief names a base commit, check before you start that HEAD
+  contains it (`git merge-base --is-ancestor <base> HEAD`), what
+  landed on top (`git log --oneline <base>..HEAD`) and that your
+  files are clean in `git status`. Foreign changes to your files, or
+  to something they depend on: stop and report.
 - Wait for checks you started in the background before you finish.
 - Others may be working in the same copy. Change only what the brief
   gives you; if it gives you nothing to change, change nothing. Undo
@@ -21,7 +26,8 @@ brief above wins where it says otherwise):
 - If you commit: `git commit -m "…" -- <files>`, with
   `git add -N <file>` first for a new file. Never `git add` and then
   a bare commit, never amend, never push. End the message with
-  `Co-Authored-By: Claude <your model> <noreply@anthropic.com>`
+  `Co-Authored-By: Claude <your model> <noreply@anthropic.com>`,
+  `Claude-Agent: {agent_name}`
   {session_trailer}
 - After your report, change nothing more. Report a defect you find
   later instead of fixing it.

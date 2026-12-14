@@ -99,13 +99,18 @@ checkout. Each of these has destroyed or published somebody's work:
   That includes you: commit your own edits to the agent's files
   before you dispatch.
 - **Never amend or reset by position.** HEAD moves between commands.
-  Amend only when `git log -1 --format='%(trailers)'` shows your own
-  session; reset only to a named hash. Agents never amend.
-- **A push publishes the branch, not your commits.** The push check
-  names commits that are not yours and stops a commit-and-push that
-  would carry them. It sees the branch as it is before the command,
-  so while an agent is still committing, push by hash:
-  `git push origin <sha>:refs/heads/<branch>`. Agents do not push.
+  Amend only a commit you made yourself, compared by hash; reset only
+  to a named hash. Agents never amend.
+- **A push publishes the branch, not your commits**, and a commit by
+  hash brings its ancestors along. Read `git log @{u}..` first, then
+  push in a second command, and stop at a commit you did not expect.
+  The push check refuses a push that carries commits you have neither
+  made nor been shown; it cannot see one that lands after it looked,
+  so while another writer is live push the hash you read:
+  `git push origin <sha>:refs/heads/<branch>`.
+- **Agents commit, you push**, after checking. Another session's push
+  can still publish an agent's unchecked commit: where that matters,
+  give the agent a worktree.
 - **Undo a local edit from a copy**, never with `git checkout --`,
   `git restore` or `git stash`: they take everybody's uncommitted
   work in those files.
@@ -113,12 +118,9 @@ checkout. Each of these has destroyed or published somebody's work:
   suite, another writer's half-finished state blocks your push.
   Report it, and never reach for `--no-verify`.
 
-Put the base commit in the brief, read when you write it. The agent
-checks on arrival that HEAD contains it
-(`git merge-base --is-ancestor <base> HEAD`), what landed on top
-(`git log --oneline <base>..HEAD`), and that its files are clean in
-`git status`. Foreign changes to its files, or to something they
-depend on, stop it.
+Put the base commit in the brief, read when you write it. The
+standing rules make the agent compare it on arrival and stop on
+foreign changes to its files.
 
 ## Worktrees
 
@@ -164,8 +166,9 @@ resumed.
   diff yourself before you push or publish. Compare the number of
   SKIPPED checks with the baseline too: an agent's own new test may
   never have run.
-- Attribute commits by the `Claude-Session:` trailer. The
-  `Co-Authored-By:` line names only a model.
+- Attribute commits by trailer: `Claude-Session:` names the session,
+  `Claude-Agent:` the agent, `Co-Authored-By:` only a model. Where
+  they are missing, ask whoever might own the commit.
 - Open a claim about anything outside the agent's own work before you
   repeat it, or pass it on as "the agent reports, unverified".
 - Where the agent departed from the brief for a good reason, correct
@@ -193,8 +196,9 @@ resets it: `references/tier-readiness.md`.
 
 ## Guards
 
-The plugin's hooks block pushes and amends by agents, dispatches
-without a model, and oversized messages, and they warn when writers
+The plugin's hooks block pushes and amends by agents, pushes of
+commits you have not seen, dispatches without a model, and oversized
+messages, and they warn when writers
 collide. Each hook's docstring (`hooks/`, wiring in `hooks.json`) is
 the authority on what it does. After a deny, fix what it names. If it
 fired on legitimate work, report that instead of working around it. A
