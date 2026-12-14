@@ -1,117 +1,80 @@
 #!/usr/bin/env python3
-"""PreToolUse(Bash) reminder: claim every outgoing commit before a push.
+"""PreToolUse(Bash): name outgoing commits that are not this session's.
 
-Push-side counterpart to brief-reminder, mechanizing the reminder half
-of the §1 push-set rule (dispatch skill): the push set is the
-branch, never "my commits" — on a working copy shared with any
-co-writer, `git push` publishes every local commit, including an
-agent's mid-verification work. The observed slip is a chained
-`add && commit && push` that publishes co-writer commits without the
-`git log origin/<branch>..<branch>` claim pass.
+The push set is the branch, never "my commits": on a working copy
+shared with any co-writer, `git push` publishes every local commit.
+This guard reads the outgoing commits and compares each one's
+`Claude-Session:` trailer with the running session. All ours, or
+nothing outgoing: silent.
 
-Two lanes, in order:
+Two lanes, one question ("which outgoing commits are not marked as
+ours?"):
 
-- FUSED-PUSH DENY. A push sharing its invocation with a `git commit`
-  or a `git log` is refused outright: the claim check degrades to
-  nothing whenever the push rides the same command as its read. Four
-  recorded instances of the class — twice a push with no claim log,
-  once `log && push` chained (the halt the log exists to trigger is
-  structurally impossible once the push is already queued), and
-  2026-08-05 the first harmful variant, a fused
-  `git commit … && git push` that published two unclaimed peer
-  commits. The read-then-decide seam only exists across separate
-  invocations, so the guard restores it by denying the fusion, not by
-  judging the push.
-- REMINDER (unchanged). One line of additionalContext lands before any
-  other main-session git/gh push; here the hook reminds — it never
-  judges and never blocks (an ask/deny on every push would fire on
-  legitimate work constantly and train the override reflex; the
-  judgment stays with the dispatcher).
+- FUSED PUSH, verb DENY. A push sharing its invocation with a
+  `git commit` or a `git log` is stopped when such a commit ALREADY
+  exists, because nobody can act on the answer once the push is
+  queued behind it. Recorded instances: 2026-08-05, a
+  `git commit … && git push` published two peer commits; 2026-09-12, a
+  `git log` / `git push` pair published a foreign commit that carried
+  no trailer, which is why an unmarked commit stops it too. Until
+  2026-12-14 the lane denied EVERY fused push (185 fires in 152
+  sessions), against an operator for whom "commit" means commit and
+  push. Narrowed, not re-staged: the deny record carries over.
+- PLAIN PUSH, verb CONTEXT. The same commits are named in
+  additionalContext. It reaches the model beside the push's own
+  result, so it reports and does not stop. Until 2026-12-14 this lane
+  reminded on every push (2,261 times in 159 sessions) without
+  looking at the commits.
 
-Subagent context is excluded from BOTH lanes: subagent pushes are
-already DENIED outright by subagent-push-gate, and a reminder — or a
-second, less apt denial — beside that denial is noise.
+Whose commit is it: the trailer's last path segment against the
+session's own ids, which are the `remote_session_change` records of
+the payload's transcript (a resumed session has several), the
+CLAUDE_CODE_BRIDGE_SESSION_ID variable, and the payload's session_id.
+As of 2026-12-14. A commit with no trailer is NAMED, never assumed to
+be ours: subagents write the trailer unreliably.
 
-Matching, reminder lane: the shared token matcher
-(_dispatch_common.is_push_command) — mirrors subagent-push-gate by
-construction (same function). Quoted text mentioning push (commit
-messages, paths) does not fire; `git stash push` (purely local) is
-exempt. BOTH lanes read the heredoc-STRIPPED command (2026-10-07,
-dg-33): the reminder lane formerly read the raw command, so a
-`git push` line inside a heredoc body — text being written — drew a
-claim-check reminder the deny lane had already stopped firing on.
-The stripping is the deny lane's own function, opener lines kept, so
-a real push on the opener line or after the heredoc still reminds.
-Verb unchanged: a context reminder (an advisory has no deny or
-rewrite to convert to). Accepted residue: a push mention inside a
-quoted `-m "..."` argument is NOT covered by heredoc stripping;
-what keeps it quiet is the token matcher's own quote handling, not
-this change.
+Outgoing: commits reachable from what is pushed and from no
+remote-tracking branch, read at hook time. A deletion and a dry run
+publish nothing.
 
-Matching, deny lane: command-position regexes, deliberately NOT the
-token matcher — the question here is composition (does a push share
-this invocation with a read or a commit?), which needs the shell
-operators the token view discards. `(?:^|[;&|]\\s*)git\\s+push\\b`
-for the push, the same anchoring for the `git commit` / `git log`
-companion, so a commit MESSAGE merely containing the word "push"
-cannot fire it. HEREDOC BODIES ARE STRIPPED BEFORE MATCHING,
-for an opener whose delimiter is ATTACHED to the operator: a
-`<<WORD … WORD` span is text being WRITTEN, not command position.
-The lane measurably false-fired on a commit message that quoted a
-fused form while describing an earlier, correct fire — and a guard
-firing on legitimate work fails as hard as one staying silent,
-because it trains the override reflex. Residue that remains, and
-is accepted: separator text inside a single-line quoted ARGUMENT
-(`git commit -m "x; git push"`) still reads as command position; a
-`<<` inside a quoted argument can be misread as an opener; and a
-SPACED opener (`<< EOF`, POSIX-legal) is NOT recognised, so its body
-is not stripped and the old false-firing behaviour stands there. The
-space stays out of the opener pattern deliberately: admitting it lets
-`$((a << b))` read as an opener and swallow the rest of the command,
-weakening a deny gate to buy a narrower false-fire fix. Remedy cost
-in every case is splitting the command, i.e. the very thing the deny
-asks for.
+Three answers. Where the pushed copy cannot be established (an
+unresolvable variable, a directory that is no repository, git failing)
+the guard says so in one line of context and never denies on it.
 
-Fail-open on parse errors (a broken guard must not brick every Bash
-call); the --test bite-test is the compensation, auto-discovered by
-the machine-bootstrap doctor's plugin-hooks sweep.
+Site policy `push_claim_exempt` lists repositories whose owner pushes
+everything local on purpose; the guard is silent there.
+
+Subagent context is excluded: subagent-push-gate denies those pushes.
+
+Accepted residue:
+- A commit landing between the hook's read and the push is not seen.
+  While another writer is live, push by hash:
+  `git push origin <sha>:refs/heads/<branch>`.
+- A push inside a quoted string (`bash -c "git push"`, `"$(…)"`), in
+  an alias or in a script is not read.
+- `cd` inside a subshell is taken to persist.
+- A SPACED heredoc opener (`<< EOF`) is not recognised, so its body is
+  read as commands. Admitting the space would let `$((a << b))`
+  swallow the rest of the command.
+
+Fail-open on parse errors; the --test bite-test is the compensation.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
+import shlex
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from _dispatch_common import (deny, doc_ref, is_push_command,  # noqa: E402
-                              is_subagent)
+from _dispatch_common import (deny, fire_log, is_subagent,  # noqa: E402
+                              policy)
 
 _SOURCE = "dispatch-guards/push-claim-reminder"
-
-# Command position: string start, right after a shell separator, or
-# at the head of a new line — the default shape of a multi-line Bash
-# tool call, and the form that published a foreign commit on
-# 2026-09-12 while the separator branches watched the rarer
-# spellings. An ESCAPED newline is a continuation, not command
-# position: the line's text is the previous command's argument.
-# Heredoc bodies never reach this pattern (strip_heredoc_bodies
-# runs first).
-_CMD_POS = r"(?:^|[;&|]\s*|(?<!\\)\n\s*)"
-# The git word itself: transparent wrapper words may precede it in
-# command position (`timeout 580 git push`, `command git push`) and
-# global flags may sit between `git` and the subcommand
-# (`git -C $L log`, `git -c k=v commit`). Both forms are measured
-# misses (2026-09-12: three fused pushes sailed past while the
-# pattern demanded a bare `git push`/`git log` at command position).
-# Enumerated-tell caveat, recorded: wrappers beyond timeout/command
-# (env, nice, nohup…) stay outside this class until measured — the
-# pattern can only enumerate, and each addition is a deliberate act.
-_WRAP = r"(?:(?:timeout\s+\S+|command)\s+)*"
-_GIT_WORD = r"git(?:\s+-C\s+\S+|\s+-c\s+\S+)*\s+"
-_FUSED_PUSH_RE = re.compile(_CMD_POS + _WRAP + _GIT_WORD + r"push\b")
-_FUSED_COMPANION_RE = re.compile(
-    _CMD_POS + _WRAP + _GIT_WORD + r"(?:commit|log)\b")
+_GIT_TIMEOUT = 5.0
+_MAX_NAMED = 10
 
 # Heredoc opener: `<<` (optionally `<<-`) then the delimiter word,
 # bare or single/double quoted. No space is allowed between the
@@ -158,56 +121,276 @@ def strip_heredoc_bodies(cmd: str) -> str:
     return "".join(kept)
 
 
-def is_fused_push(cmd: str) -> bool:
-    """True iff `cmd` runs a `git push` in command position AND also a
-    `git commit` or `git log` in command position — the claim check's
-    read-then-decide seam collapsed into one invocation."""
-    return bool(_FUSED_PUSH_RE.search(cmd)
-                and _FUSED_COMPANION_RE.search(cmd))
+# ── Reading the command ──────────────────────────────────────────────
+
+_SEPARATOR = re.compile(r"^[;&|()\n]+$")
+_ASSIGN = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
+_VAR = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
+_REDIRECT = re.compile(r"^\d*(?:>>?|<)")
+# Words that leave the next word in command position.
+_TRANSPARENT = frozenset({"command", "time", "nohup", "exec", "env", "sudo",
+                          "do", "then", "else", "if", "while", "until",
+                          "!", "{"})
+_GIT_GLOBAL_WITH_ARG = frozenset({"-C", "-c", "--git-dir", "--work-tree",
+                                  "--namespace", "--exec-path",
+                                  "--config-env"})
+_PUSH_OPT_WITH_ARG = frozenset({"-o", "--push-option", "--repo",
+                                "--receive-pack", "--exec"})
 
 
-def deny_reason() -> str:
-    return (
-        f"Fused push ({doc_ref('§1')}): the push is its own invocation. "
-        "This command runs `git push` together with a `git commit` or "
-        "`git log` — a fused command pre-commits the decision the log "
-        "exists to inform, so the claim check degrades to nothing. Run "
-        "the claim log (`git log origin/<branch>..<branch>`), READ it, "
-        "then push in a separate command."
-    )
+def _tokens(cmd: str) -> list:
+    """Shell words and separator runs. Raises ValueError on quoting
+    that does not parse."""
+    cmd = strip_heredoc_bodies(cmd).replace("\\\n", " ")
+    cmd = re.sub(r"(?m)^\s*#.*$", "", cmd)         # comment lines
+    cmd = re.sub(r"\d*>&\d|&>>?", " > ", cmd.replace("2>&1", " "))
+    lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()\n")
+    lex.whitespace = " \t\r"
+    lex.whitespace_split = True
+    lex.commenters = ""
+    return list(lex)
 
 
-def deny_check(payload: dict) -> str | None:
-    """Deny lane: return a deny reason, or None (= fall through)."""
-    if payload.get("tool_name") != "Bash":
+def _segments(tokens: list) -> list:
+    out: list = [[]]
+    for t in tokens:
+        if _SEPARATOR.match(t):
+            out.append([])
+        else:
+            out[-1].append(t)
+    return [s for s in out if s]
+
+
+def _expand(word: str, env: dict) -> str | None:
+    """`word` with ~ and known variables filled in; None if one is
+    unknown (could not extract, never an empty string)."""
+    missing = False
+
+    def sub(m):
+        nonlocal missing
+        v = env.get(m.group(1) or m.group(2))
+        if v is None:
+            missing = True
+            return ""
+        return v
+
+    word = _VAR.sub(sub, word)
+    if missing or "$" in word or "`" in word:
         return None
-    if is_subagent(payload):
-        return None  # subagent-push-gate's lane
+    return os.path.expanduser(word)
+
+
+def read_command(cmd: str, cwd: str) -> tuple:
+    """(pushes, fused). Each push is (directory or None, argument list);
+    fused is True when a `git commit` or `git log` runs in the same
+    command. Raises ValueError when the quoting does not parse."""
+    env = {"HOME": os.path.expanduser("~")}
+    here: str | None = cwd
+    pushes, fused = [], False
+
+    def into(base, word):
+        target = _expand(word, env)
+        if target is None:
+            return None
+        if os.path.isabs(target):
+            return target
+        return None if base is None else os.path.join(base, target)
+
+    for seg in _segments(_tokens(cmd)):
+        i = 0
+        while i < len(seg):
+            m = _ASSIGN.match(seg[i])
+            if m:
+                value = _expand(m.group(2), env)
+                env.pop(m.group(1), None)
+                if value is not None:
+                    env[m.group(1)] = value
+            elif seg[i] == "timeout":
+                i += 1
+                while i < len(seg) and seg[i].startswith("-"):
+                    i += 1
+            elif seg[i] not in _TRANSPARENT:
+                break
+            i += 1
+        words = seg[i:]
+        if not words:
+            continue
+        if words[0] == "for" and len(words) > 1:
+            env.pop(words[1], None)
+        elif words[0] == "cd":
+            args = [w for w in words[1:] if w != "--"]
+            here = into(here, args[0]) if args else env["HOME"]
+        elif words[0] == "gh" and "--push" in words:
+            pushes.append((here, []))
+        elif words[0] == "git":
+            where, j = here, 1
+            while j < len(words) and words[j].startswith("-"):
+                if words[j].split("=", 1)[0] in ("--git-dir", "--work-tree"):
+                    where = None
+                if words[j] in _GIT_GLOBAL_WITH_ARG:
+                    if words[j] == "-C" and j + 1 < len(words):
+                        where = into(where, words[j + 1])
+                    j += 1
+                j += 1
+            verb = words[j] if j < len(words) else None
+            if verb in ("commit", "log"):
+                fused = True
+            elif verb == "push":
+                pushes.append((where, words[j + 1:]))
+    return pushes, fused
+
+
+def pushed_revisions(args: list) -> list:
+    """git-log revision arguments for what a `git push` sends. Empty
+    when it publishes no commit (a dry run, a deletion)."""
+    plain, revs, i = [], [], 0
+    while i < len(args):
+        a = args[i]
+        if _REDIRECT.match(a):
+            i += 1 if re.match(r"^\d*(?:>>?|<)$", a) else 0
+        elif a in ("-n", "--dry-run", "-d", "--delete"):
+            return []
+        elif a in ("--all", "--branches", "--mirror"):
+            revs.append("--branches")
+        elif a in _PUSH_OPT_WITH_ARG:
+            i += 1
+        elif not a.startswith("-"):
+            plain.append(a)
+        i += 1
+    specs = plain[1:]                    # plain[0] is the remote
+    for s in specs:
+        src = s.lstrip("+").split(":", 1)[0]
+        if src:
+            revs.append(src)
+    return revs if revs or specs else ["HEAD"]
+
+
+# ── Reading the repository ───────────────────────────────────────────
+
+def _git(directory: str, *args: str) -> str | None:
+    """stdout, or None = could not answer."""
+    try:
+        r = subprocess.run(
+            ["git", "-C", directory, "--no-optional-locks", *args],
+            capture_output=True, text=True, timeout=_GIT_TIMEOUT)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def is_exempt(directory: str) -> bool:
+    listed = policy().get("push_claim_exempt")
+    if not isinstance(listed, list) or not listed:
+        return False
+    out = _git(directory, "rev-parse", "--path-format=absolute",
+               "--show-toplevel", "--git-common-dir")
+    if out is None:
+        return False
+    top, common = (out.splitlines() + ["", ""])[:2]
+    mine = {os.path.realpath(top), os.path.realpath(os.path.dirname(common))}
+    return any(os.path.realpath(os.path.expanduser(p)) in mine
+               for p in listed if isinstance(p, str))
+
+
+def own_ids(payload: dict) -> set:
+    """Every id this session may have written into a trailer."""
+    ids = {payload.get("session_id"),
+           os.environ.get("CLAUDE_CODE_BRIDGE_SESSION_ID")}
+    try:
+        with open(payload.get("transcript_path") or "", "rb") as f:
+            for line in f:
+                if b'"remote_session_change"' not in line:
+                    continue
+                try:
+                    a = json.loads(line).get("attachment")
+                except ValueError:
+                    continue
+                if isinstance(a, dict) and \
+                        a.get("type") == "remote_session_change":
+                    ids.add(str(a.get("url") or "").rstrip("/")
+                            .rsplit("/", 1)[-1])
+    except OSError:
+        pass
+    return {i for i in ids if i}
+
+
+def not_ours(directory: str, revs: list, ids: set) -> tuple | None:
+    """(entries, outgoing count) for outgoing commits not marked as this
+    session's, or None = could not read them."""
+    out = _git(directory, "log", "-z", "--format=%h%x1f%s%x1f"
+               "%(trailers:key=Claude-Session,valueonly,separator=%x20)",
+               *revs, "--not", "--remotes", "--")
+    if out is None:
+        return None
+    rows = [r.split("\x1f") for r in out.split("\0") if r.strip()]
+    named = []
+    for sha, subject, trailer in rows:
+        writers = {w.rstrip("/").rsplit("/", 1)[-1] for w in trailer.split()}
+        if writers & ids:
+            continue
+        whose = ("session " + ", ".join(sorted(writers)) if writers
+                 else "no session trailer")
+        named.append(f"{sha} {subject[:60]} ({whose})")
+    return named, len(rows)
+
+
+# ── Verdict ──────────────────────────────────────────────────────────
+
+def check(payload: dict) -> tuple | None:
+    """(kind, text), kind in {"deny", "context", "unverified"}, or None
+    = stay silent."""
+    if payload.get("tool_name") != "Bash" or is_subagent(payload):
+        return None
     cmd = (payload.get("tool_input") or {}).get("command", "") or ""
-    if is_fused_push(strip_heredoc_bodies(cmd)):
-        return deny_reason()
-    return None
-
-
-def reminder_text() -> str:
-    return (
-        f"Push starting — claim check ({doc_ref('§1')}): the push set is "
-        "the branch, never \"my commits\". On a working copy any co-writer "
-        "(agent, peer session) has touched, run "
-        "`git log origin/<branch>..<branch>` and claim each outgoing "
-        "commit first; an unexpected commit halts the push."
-    )
-
-
-def check(payload: dict) -> str | None:
-    """Return the reminder text, or None (= stay silent)."""
-    if payload.get("tool_name") != "Bash":
+    if "push" not in cmd:
         return None
-    if is_subagent(payload):
-        return None
-    cmd = (payload.get("tool_input") or {}).get("command", "") or ""
-    if is_push_command(strip_heredoc_bodies(cmd)):
-        return reminder_text()
+    unread = ("Push check: could not read which commits go out ({}). If "
+              "another session or agent works in that copy, check "
+              "`git log @{{u}}..` there.")
+    try:
+        pushes, fused = read_command(cmd, payload.get("cwd") or os.getcwd())
+    except ValueError:
+        if not re.search(r"\bgit\b[^\n;&|]*\spush\b",
+                         strip_heredoc_bodies(cmd)):
+            return None
+        return "unverified", unread.format("the quoting does not parse")
+    ids, found, failed = None, [], None
+    for directory, args in pushes:
+        revs = pushed_revisions(args)
+        if not revs:
+            continue
+        if directory is None or any("$" in r for r in revs):
+            failed = "the command names it through a variable"
+            continue
+        if is_exempt(directory):
+            continue
+        if ids is None:
+            ids = own_ids(payload)
+        answer = not_ours(directory, revs, ids)
+        if answer is None:
+            failed = f"git could not answer in {directory}"
+        elif answer[0]:
+            found.append((directory, *answer))
+    if found:
+        lines = []
+        for directory, named, total in found:
+            lines.append(f"{directory}: {len(named)} of {total} outgoing "
+                         "commits are not marked as this session's:")
+            lines += [f"  {n}" for n in named[:_MAX_NAMED]]
+            if len(named) > _MAX_NAMED:
+                lines.append(f"  … and {len(named) - _MAX_NAMED} more")
+        listing = "\n".join(lines)
+        if fused:
+            return "deny", (
+                f"This push would also publish work already waiting in "
+                f"{listing}\nIf those commits are meant to go out, commit "
+                "first and push in a separate command. If not, leave the "
+                "push and tell the user whose work is waiting.")
+        return "context", (
+            f"Push check. In {listing}\nIf this was not meant to publish "
+            "them, tell the user.")
+    if failed:
+        return "unverified", unread.format(failed)
     return None
 
 
@@ -216,307 +399,208 @@ def main() -> int:
         payload = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         return 0  # never fail the workflow on a hook parse error
-    reason = deny_check(payload)
-    if reason:
-        deny(reason, source=_SOURCE, payload=payload)  # prints exit-0 deny JSON and exits
-    reminder = check(payload)
-    if reminder:
-        print(json.dumps({
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "additionalContext": reminder,
-            }
-        }))
+    verdict = check(payload)
+    if verdict is None:
+        return 0
+    kind, text = verdict
+    if kind == "deny":
+        deny(text, source=_SOURCE, payload=payload)  # prints and exits
+    fire_log(_SOURCE, kind, text, payload)
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "additionalContext": f"[{_SOURCE}] {text}"}}))
     return 0
+
+
+def _selftest() -> None:
+    import tempfile
+    from pathlib import Path
+
+    import _dispatch_common as common
+
+    tmp = Path(tempfile.mkdtemp())
+    os.environ["CLAUDE_DISPATCH_GUARDS_FIRELOG"] = str(tmp / "fires.jsonl")
+    os.environ["CLAUDE_DISPATCH_GUARDS_CONFIG"] = str(tmp / "policy.json")
+    os.environ.pop("CLAUDE_CODE_BRIDGE_SESSION_ID", None)
+    common._reset_policy_cache()
+
+    def git(d, *a):
+        subprocess.run(
+            ["git", "-C", str(d), "-c", "core.hooksPath=/nonexistent",
+             "-c", "user.name=t", "-c", "user.email=t@t", *a],
+            check=True, capture_output=True, text=True)
+
+    def commit(d, subject, session=None):
+        msg = subject + (f"\n\nClaude-Session: https://claude.ai/code/{session}"
+                         if session else "")
+        git(d, "commit", "-q", "--no-verify", "--allow-empty", "-m", msg)
+
+    def repo(name):
+        d = tmp / name
+        git(tmp, "init", "-q", "-b", "main", name)
+        git(tmp, "init", "-q", "--bare", name + ".git")
+        git(d, "remote", "add", "origin", str(tmp / (name + ".git")))
+        commit(d, "base")
+        git(d, "push", "-q", "-u", "origin", "main")
+        return d
+
+    transcript = tmp / "t.jsonl"
+    transcript.write_text("".join(json.dumps(r) + "\n" for r in [
+        {"type": "attachment", "attachment": {
+            "type": "remote_session_change",
+            "url": "https://claude.ai/code/session_old"}},
+        {"type": "attachment", "attachment": {
+            "type": "remote_session_change",
+            "url": "https://claude.ai/code/session_me"}},
+        # a peer id merely TALKED about is not one of ours
+        {"type": "attachment", "attachment": {
+            "type": "hook_success", "stdout": "remote_session_change",
+            "command": "remote_session_change",
+            "name": "remote_session_change",
+            "url": "https://claude.ai/code/session_peer"}},
+        {"type": "user", "message":
+            '"remote_session_change" https://claude.ai/code/session_peer'},
+    ]))
+
+    def ask(cmd, cwd, **extra):
+        return check({"tool_name": "Bash", "cwd": str(cwd),
+                      "session_id": "uuid-me",
+                      "transcript_path": str(transcript),
+                      "tool_input": {"command": cmd}, **extra})
+
+    def kind(cmd, cwd, **extra):
+        v = ask(cmd, cwd, **extra)
+        return v and v[0]
+
+    fused = "git commit -qm x && git push"
+
+    # Own commits, under either id of a resumed session: silent.
+    own = repo("own")
+    assert ask("git push", own) is None          # nothing outgoing
+    commit(own, "mine", "session_me")
+    commit(own, "mine before the resume", "session_old")
+    for cmd in ("git push", fused, "git log origin/main..main; git push"):
+        assert ask(cmd, own) is None, cmd
+
+    # A planted foreign commit: named by a plain push, stops a fused one.
+    foreign = repo("foreign")
+    commit(foreign, "mine", "session_me")
+    commit(foreign, "theirs", "session_peer")
+    k, text = ask("git push", foreign)
+    assert k == "context" and "1 of 2 outgoing" in text, text
+    assert "theirs (session session_peer)" in text, text
+    assert "mine" not in text.replace("theirs", ""), text
+    # ...and an unmarked one is named, never taken as ours.
+    bare = repo("bare")
+    commit(bare, "unmarked")
+    k, text = ask("git push origin main", bare)
+    assert k == "context" and "unmarked (no session trailer)" in text, text
+
+    for d in (foreign, bare):
+        for cmd in (
+            fused,
+            "git add -A && git commit -m x && git push origin main",
+            # 2026-09-12, the newline-separated log and push
+            f"cd {d}\ngit log origin/HEAD..HEAD --format='%h %an %s'\n"
+            "git push 2>&1 | tail -3",
+            # 2026-09-12, variables, -C and the timeout wrapper
+            f"L={d}; echo \"=== claim the log, per the carve-out's words "
+            "===\"; git -C $L log --oneline origin/main..main; cd $L && "
+            "timeout 580 git push origin main 2>&1 | tail -12; "
+            "echo \"exit=${pipestatus[1]}\"",
+            "git commit -F - <<'EOF' && git push origin main\nbody\nEOF\n",
+        ):
+            assert kind(cmd, d) == "deny", (d.name, cmd)
+
+    # Which copy: cd, -C, ~, variables. cwd itself is clean throughout.
+    for cmd in (f"cd {foreign} && git push", f"git -C {foreign} push -q",
+                f"cd {tmp}; cd foreign && git push",
+                f"X={foreign}; git -C \"$X\" push",
+                f"git -C {own} push; git -C ${{X:-}} status; "
+                f"git -C {foreign} push"):
+        assert kind(cmd, own) == "context", cmd
+    assert kind(f"cd {own} && git push", foreign) is None
+
+    # What is sent: only the named revision counts.
+    git(foreign, "branch", "mine-only", "HEAD~1")
+    assert ask("git push origin mine-only", foreign) is None
+    assert ask("git push origin HEAD~1:refs/heads/main", foreign) is None
+    assert kind("git push origin HEAD:main 2>/dev/null", foreign) == "context"
+    assert kind("git push --all", foreign) == "context"
+    assert ask("git push --dry-run", foreign) is None
+    assert ask("git push origin :old", foreign) is None
+    assert ask("git push origin --delete old", foreign) is None
+
+    # Could not verify: said, never a deny, never silence.
+    for cmd in ("for r in a b; do git -C $r push; done",
+                "git commit -m x; git -C $UNKNOWN push",
+                f"git -C {tmp}/nowhere push",
+                "git push origin $SHA:main"):
+        assert kind(cmd, foreign) == "unverified", cmd
+    assert kind("echo it's; git push", foreign) == "unverified"
+
+    # Text that mentions a push is not one. Run where a push WOULD fire.
+    for cmd in ('git commit -m "held, rides the next code push"',
+                'git commit -m "explain git push rules"',
+                'git commit -m "x; git push"',
+                'git commit -m "x\ngit push origin main"',
+                "git stash push", "git -C . stash push && ls",
+                "echo git push", "git log --grep push",
+                "grep -rn 'git push' . | head",
+                "git remote set-url --push origin /dev/null",
+                "git log origin/main..main; echo \\\ngit push",
+                "# git push\nls",
+                "git commit -F - <<'EOF'\nnotes: it's\ngit push\nEOF\n",
+                "git commit -F - <<'EOF'\nunterminated\ngit push\n"):
+        assert ask(cmd, foreign) is None, cmd
+    assert kind("cat > n <<'EOF'\nbody\nEOF\ngit push", foreign) == "context"
+    assert kind("gh pr create --push", foreign) == "context"
+
+    # Not this guard's calls.
+    assert ask("git push", foreign, agent_id="a1") is None
+    assert ask(fused, foreign, agent_id="a1") is None
+    assert check({"tool_name": "Read", "tool_input": {"command": fused}}) is None
+    assert check({"tool_name": "Bash", "tool_input": {}}) is None
+    assert check({}) is None
+
+    # An exempt repository is silent, its worktree too; others are not.
+    git(foreign, "worktree", "add", "-q", str(tmp / "wt"), "-b", "wt")
+    assert kind("git push", tmp / "wt") == "context"
+    (tmp / "policy.json").write_text(
+        json.dumps({"push_claim_exempt": [str(foreign)]}))
+    common._reset_policy_cache()
+    assert ask("git push", foreign) is None and ask(fused, foreign) is None
+    assert ask("git push", tmp / "wt") is None
+    assert kind("git push", bare) == "context"
+    (tmp / "policy.json").unlink()
+    common._reset_policy_cache()
+
+    # End to end: the emitted JSON and the fire record.
+    def run(cmd, d):
+        p = json.dumps({"tool_name": "Bash", "cwd": str(d),
+                        "transcript_path": str(transcript),
+                        "tool_input": {"command": cmd}})
+        return subprocess.run([sys.executable, os.path.realpath(__file__)],
+                              input=p, capture_output=True, text=True).stdout
+
+    j = json.loads(run(fused, foreign))
+    reason = j["hookSpecificOutput"]["permissionDecisionReason"]
+    assert j["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert reason.startswith(f"[{_SOURCE}] ") and j["systemMessage"] == reason
+    # a Bash deny says that nothing in the chained command ran
+    assert common._CHAIN_NOTE in reason, reason
+    j = json.loads(run("git push", foreign))
+    assert "permissionDecision" not in j["hookSpecificOutput"]
+    assert "theirs" in j["hookSpecificOutput"]["additionalContext"]
+    assert run("git push", own) == "" and run(fused, own) == ""
+    modes = [json.loads(ln)["mode"] for ln in
+             (tmp / "fires.jsonl").read_text().splitlines()]
+    assert modes == ["deny", "context"], modes
+    print("push-claim-reminder: all tests passed")
 
 
 if __name__ == "__main__":
     if "--test" in sys.argv:
-        main_s = {"tool_name": "Bash"}
-        sub = {"tool_name": "Bash", "agent_id": "a1"}
-        assert check({**main_s, "tool_input": {"command": "git push"}}) is not None
-        assert check({**main_s, "tool_input": {"command": "git add -A && git commit -m x && git push"}}) is not None
-        assert check({**main_s, "tool_input": {"command": "git -C /x push origin main"}}) is not None
-        assert check({**main_s, "tool_input": {"command": "gh pr create --push"}}) is not None
-        assert check({**main_s, "tool_input": {"command": "git commit -m x"}}) is None
-        assert check({**main_s, "tool_input": {"command": "echo push it"}}) is None  # no git token
-        assert check({**sub, "tool_input": {"command": "git push"}}) is None  # subagent: deny-gate's lane
-        assert check({**main_s, "tool_input": {}}) is None
-        assert check({"tool_name": "Read", "tool_input": {"command": "git push"}}) is None
-        # git stash push is local (no remote) — normalized out, silent
-        assert check({**main_s, "tool_input": {"command": "git stash push"}}) is None
-        assert check({**main_s, "tool_input": {"command": "git stash push && git push"}}) is not None
-        # documented accepted false positive: reading about pushes
-        assert check({**main_s, "tool_input": {"command": "git log --grep push"}}) is not None
-        # regression (2026-08-01, red on the old substring matcher —
-        # confirmed live by probe): QUOTED text mentioning push must not
-        # fire; this repo's standing hold-line fired on every commit.
-        assert check({**main_s, "tool_input": {"command": 'git commit -m "held — rides the next code push"'}}) is None
-        assert check({**main_s, "tool_input": {"command": "chmod +x hooks/push-claim-reminder.py && git add hooks/push-claim-reminder.py && git commit -m x"}}) is None
-        # regression: `git remote set-url --push` publishes nothing, so a
-        # claim check is the wrong prompt for it (its real hazard —
-        # rewriting shared config from a worktree — is
-        # worktree-config-gate's). Red on the pre-exemption matcher.
-        assert check({**main_s, "tool_input": {"command": "git remote set-url --push origin file:///dev/null/nowhere"}}) is None
-        assert check({**main_s, "tool_input": {"command": "git remote set-url --push origin /dev/null && git push"}}) is not None
-
-        # ── Fused-push deny lane (claim-check-degradation class) ────
-        # Expectation derived from the rule, not from this hook: the
-        # dispatch skill §1 claim check is a READ, then a decision to
-        # push — a seam that exists only across separate invocations.
-        # Each recorded instance of the class is a case below.
-        # (i) the 2026-08-05 harmful variant: commit fused to push
-        assert deny_check({**main_s, "tool_input": {"command": "git commit -m x && git push"}}) is not None
-        # (ii) the chained-read variant: log fused to push (halt
-        # structurally impossible — the push is already queued)
-        assert deny_check({**main_s, "tool_input": {"command": "git log origin/main..main && git push"}}) is not None
-        # (iii) other separators, and either order
-        assert deny_check({**main_s, "tool_input": {"command": "git log origin/main..main ; git push"}}) is not None
-        assert deny_check({**main_s, "tool_input": {"command": "git push && git commit -m x"}}) is not None
-        assert deny_check({**main_s, "tool_input": {"command": "git add -A && git commit -m x && git push origin main"}}) is not None
-        # (iv) solo push: no deny — the reminder lane keeps it
-        assert deny_check({**main_s, "tool_input": {"command": "git push"}}) is None
-        assert check({**main_s, "tool_input": {"command": "git push"}}) is not None
-        assert deny_check({**main_s, "tool_input": {"command": "git push origin main"}}) is None
-        assert check({**main_s, "tool_input": {"command": "git push origin main"}}) is not None
-        # (v) a commit alone never denies, whatever its message says —
-        # command-position anchoring is what buys this
-        assert deny_check({**main_s, "tool_input": {"command": 'git commit -m "docs: push conventions"'}}) is None
-        assert deny_check({**main_s, "tool_input": {"command": 'git commit -m "explain git push rules"'}}) is None
-        assert deny_check({**main_s, "tool_input": {"command": "git log origin/main..main"}}) is None
-        # (vi) non-git companions do not fuse: only commit/log do
-        assert deny_check({**main_s, "tool_input": {"command": "make build && git push"}}) is None
-        assert deny_check({**main_s, "tool_input": {"command": "git status && git push"}}) is None
-        # (vii) subagent context: silent here (subagent-push-gate denies)
-        assert deny_check({**sub, "tool_input": {"command": "git commit -m x && git push"}}) is None
-        # (viii) documented accepted residue: command-position text
-        # inside a quoted string still reads as a fusion
-        assert deny_check({**main_s, "tool_input": {"command": 'git commit -m "x; git push"'}}) is not None
-        # (ix) garbage/parse-error payloads never raise
-        assert deny_check({**main_s, "tool_input": {}}) is None
-        assert deny_check({"tool_name": "Read", "tool_input": {"command": "git commit -m x && git push"}}) is None
-        assert deny_check({}) is None
-        # (x) deny payload reaches BOTH audiences, source-tagged
-        # (misattribution class 2026-07-30)
-        from _dispatch_common import _deny_payload
-        dp = _deny_payload(deny_reason(), source=_SOURCE)
-        hso = dp["hookSpecificOutput"]
-        assert hso["permissionDecision"] == "deny"
-        assert hso["permissionDecisionReason"].startswith(
-            "[dispatch-guards/push-claim-reminder] ")
-        assert dp["systemMessage"] == hso["permissionDecisionReason"]
-        assert "separate command" in deny_reason()
-        # (xi) heredoc BODIES are text being written, not command
-        # position. Measured false fire (2026-08-10): a commit message
-        # quoting a fused form denied a command holding no push at all.
-        _hd_false_fire = (
-            "git commit -F - <<'EOF'\n"
-            "guard note: the first fire was correct — I had run\n"
-            "`git log origin/main..main && git push` in one command.\n"
-            "EOF\n"
-        )
-        assert deny_check({**main_s, "tool_input": {"command": _hd_false_fire}}) is None
-        # the in-scope case in the SAME dirty fixture: a real fusion on
-        # the opener LINE still denies, heredoc body present
-        _hd_real_fusion = (
-            "git commit -F - <<'EOF' && git push origin main\n"
-            "a commit message body\n"
-            "EOF\n"
-        )
-        assert deny_check({**main_s, "tool_input": {"command": _hd_real_fusion}}) is not None
-        # unterminated heredoc (no closing delimiter line): the body
-        # runs to end of string, so the quoted fusion stays silent
-        _hd_unterminated = (
-            "git commit -F - <<'EOF'\n"
-            "guard note: the first fire was correct — I had run\n"
-            "`git log origin/main..main && git push` in one command.\n"
-        )
-        assert deny_check({**main_s, "tool_input": {"command": _hd_unterminated}}) is None
-        # (xii) NEWLINE-separated fusion — the default shape of a
-        # multi-line Bash tool call, and the population gap that
-        # published a foreign commit (daneel d4b6ea3, 2026-09-12):
-        # the separator branches caught `;`/`&&` while the common
-        # spelling sat outside the class. Both fixtures byte-exact
-        # from the incident transcript; red on the pre-fix pattern
-        # (measured twice: incident desk and this one).
-        _nl_daneel = (
-            "cd /home/g/dev/Gunther-Schulz/daneel\n"
-            "git log origin/HEAD..HEAD --format='%h %an %s'\n"
-            "git push 2>&1 | tail -3"
-        )
-        assert deny_check({**main_s, "tool_input": {"command": _nl_daneel}}) is not None
-        _nl_qgis = (
-            "cd /home/g/dev/Gunther-Schulz/qgis-mcp\n"
-            "git log origin/HEAD..HEAD --format='%h %an %s'\n"
-            'echo "--- push ---"\n'
-            "git push 2>&1 | tail -3"
-        )
-        assert deny_check({**main_s, "tool_input": {"command": _nl_qgis}}) is not None
-        # must-NOT-move rows for the same change, in one run: the
-        # separator positives stay denied elsewhere above; a
-        # newline-separated command with no push stays silent
-        assert deny_check({**main_s, "tool_input": {"command": "git log origin/main..main\ngit status"}}) is None
-        # an ESCAPED newline is a continuation: the `git push` text is
-        # the previous command's argument, not command position
-        assert deny_check({**main_s, "tool_input": {"command": "git log origin/main..main; echo \\\ngit push"}}) is None
-        # a heredoc BODY carrying a newline-led `git push` is text
-        # being written — strip_heredoc_bodies removes it before the
-        # widened class can see it
-        _hd_nl_push_body = (
-            "git commit -F - <<'EOF'\n"
-            "release notes:\n"
-            "git push\n"
-            "EOF\n"
-        )
-        assert deny_check({**main_s, "tool_input": {"command": _hd_nl_push_body}}) is None
-        # (xiii) wrapper words and git global flags — the SECOND
-        # population gap of 2026-09-12, found because the first fix's
-        # explanation was refuted by the transcript: three inline
-        # fused pushes (drain desk, byte-exact below) carried
-        # `git -C $VAR log` as the claim and `timeout 580 git push`
-        # as the push, and BOTH patterns demanded the bare words.
-        # Red on 0.11.9 AND 0.11.12 (measured per side); the probe
-        # set that validated 0.11.12 shared its author's spelling —
-        # instruments sharing an author repeat one blind spot.
-        _wrap_C = ('L=/home/g/dev/Gunther-Schulz/lifecycle; echo "=== claim'
-                   ' the log first, per the carve-out\'s own words ==="; git'
-                   ' -C $L log --oneline origin/main..main; echo "==='
-                   ' push ==="; cd $L && timeout 580 git push origin main'
-                   ' 2>&1 | tail -12; echo "exit=${pipestatus[1]}"')
-        assert deny_check({**main_s, "tool_input": {"command": _wrap_C}}) is not None
-        _wrap_F = ('D=/home/g/dev/Gunther-Schulz/dotfiles; echo "=== claim'
-                   ' outgoing ==="; git -C $D log --oneline'
-                   ' origin/main..main; cd $D && timeout 580 git push'
-                   ' origin main 2>&1 | tail -3; echo "exit=${pipestatus[1]}"')
-        assert deny_check({**main_s, "tool_input": {"command": _wrap_F}}) is not None
-        _wrap_E = ('git -C $L commit -F $S/msg6.txt -- ITEMS.md 2>&1 |'
-                   ' tail -2; echo "=== claim outgoing ==="; git -C $L log'
-                   ' --oneline origin/main..main; cd $L && timeout 580 git'
-                   ' push origin main 2>&1 | tail -4;'
-                   ' echo "exit=${pipestatus[1]}"')
-        assert deny_check({**main_s, "tool_input": {"command": _wrap_E}}) is not None
-        # must-NOT-move rows for the widening: a wrapped or -C push
-        # with no companion stays reminder-only; a wrapped non-push
-        # command beside a push companion-less stays silent; stash
-        # push stays local
-        assert deny_check({**main_s, "tool_input": {"command": "timeout 580 git push origin main"}}) is None
-        assert deny_check({**main_s, "tool_input": {"command": "git -C /x push origin main"}}) is None
-        assert deny_check({**main_s, "tool_input": {"command": "timeout 30 git status && git push"}}) is None
-        assert deny_check({**main_s, "tool_input": {"command": "git -C /x stash push && ls"}}) is None
-
-        # ── deny renderer: the chained-command note (BACKLOG
-        # 2026-08-11 — a Bash deny does not say that NOTHING in the
-        # command ran; the compound-command case bites). One render
-        # site in _dispatch_common (_deny_payload) serves every Bash
-        # gate, so the pair is exercised here — this bite belongs in
-        # THIS file because it walks the incident's own lane
-        # (push-claim-reminder's fused-push deny) end to end through
-        # deny_check() -> deny(), not because of any basename
-        # exclusion: the machine doctor's plugin-hooks sweep discovers
-        # bite files by CONTENT (the literal string "--test"), no
-        # basename filter — _dispatch_common.py's own --test block
-        # says so of itself ("Auto-discovered by the doctor's
-        # content-based --test scan like every guard file"), so it IS
-        # swept there. The basename exclusion is a property of THIS
-        # REPO's CLAUDE.md verify loop (step 2: `[ "$(basename $h)" =
-        # "_dispatch_common.py" ] && continue`), never of the doctor.
-        # The pair is the point: a sentence that always appears proves
-        # nothing about the scan.
-        import contextlib
-        import io
-        from _dispatch_common import _CHAIN_NOTE, _deny_payload
-
-        _chained_payload = {**main_s, "tool_input": {
-            "command": "printf 'x' >> msg.txt && git commit -m x && git push"}}
-        _dp_chained = _deny_payload("r", source=_SOURCE,
-                                    payload=_chained_payload)
-        assert _CHAIN_NOTE in _dp_chained["hookSpecificOutput"][
-            "permissionDecisionReason"], _dp_chained
-        assert _CHAIN_NOTE in _dp_chained["systemMessage"], _dp_chained
-
-        _unchained_payload = {**main_s, "tool_input": {"command": "git push"}}
-        _dp_unchained = _deny_payload("r", source=_SOURCE,
-                                      payload=_unchained_payload)
-        assert _CHAIN_NOTE not in _dp_unchained["hookSpecificOutput"][
-            "permissionDecisionReason"], _dp_unchained
-        assert _CHAIN_NOTE not in _dp_unchained["systemMessage"], _dp_unchained
-
-        # done-criterion: the incident's own command shape, through the
-        # real fused-push deny lane end to end (deny_check() -> deny()).
-        # deny() -> fire_log() appends a record via _dispatch_common's
-        # fire_log_path(), which resolves the OPERATOR's real fire log
-        # (~/.local/share/claude/dispatch-guards-fires.jsonl) unless
-        # CLAUDE_DISPATCH_GUARDS_FIRELOG is pinned — and this bite runs
-        # on every verify sweep, so an unpinned deny() here appended to
-        # the real log on every --test run (review 861241a..286484a,
-        # finding 3). Pin it to a per-bite temp path and assert the
-        # record lands THERE, never merely that deny() "ran".
-        _incident_cmd = ("printf '\\nTrailer\\n' >> msg.txt "
-                         "&& git commit -F msg.txt && git push")
-        _incident_payload = {**main_s, "tool_input": {"command": _incident_cmd}}
-        _incident_reason = deny_check(_incident_payload)
-        assert _incident_reason is not None, _incident_cmd
-        import tempfile as _itf
-        _incident_firelog = os.path.join(_itf.mkdtemp(), "fires.jsonl")
-        _prior_firelog_env = os.environ.get("CLAUDE_DISPATCH_GUARDS_FIRELOG")
-        os.environ["CLAUDE_DISPATCH_GUARDS_FIRELOG"] = _incident_firelog
-        try:
-            _buf = io.StringIO()
-            with contextlib.redirect_stdout(_buf):
-                try:
-                    deny(_incident_reason, source=_SOURCE,
-                         payload=_incident_payload)
-                except SystemExit:
-                    pass
-        finally:
-            if _prior_firelog_env is None:
-                os.environ.pop("CLAUDE_DISPATCH_GUARDS_FIRELOG", None)
-            else:
-                os.environ["CLAUDE_DISPATCH_GUARDS_FIRELOG"] = _prior_firelog_env
-        _j = json.loads(_buf.getvalue())
-        assert _CHAIN_NOTE in _j["hookSpecificOutput"][
-            "permissionDecisionReason"], _j
-        # the fire record landed at the PINNED path — proves the pin
-        # is what routes it, not merely that some write happened
-        assert os.path.exists(_incident_firelog), (
-            "deny() did not write the fire record to the pinned "
-            "CLAUDE_DISPATCH_GUARDS_FIRELOG path — it is reading the "
-            "default resolution instead")
-        _incident_lines = [json.loads(ln) for ln in
-                           open(_incident_firelog, encoding="utf-8")]
-        assert len(_incident_lines) == 1, _incident_lines
-        assert _incident_lines[0]["guard"] == "push-claim-reminder", \
-            _incident_lines[0]
-        assert _incident_lines[0]["mode"] == "deny", _incident_lines[0]
-
-        # (xiv) the REMINDER lane reads the stripped command too
-        # (2026-10-07, dg-33): a heredoc BODY line starting `git push`
-        # is text being written, so no claim-check reminder; a real push
-        # on the opener line, or after the heredoc, still reminds.
-        _rem_body = (
-            "git commit -F - <<'EOF'\n"
-            "release notes:\n"
-            "git push origin main\n"
-            "EOF\n"
-        )
-        assert check({**main_s, "tool_input": {"command": _rem_body}}) is None
-        _rem_opener = (
-            "git commit -F - <<'EOF' && git push origin main\n"
-            "a commit message body\n"
-            "EOF\n"
-        )
-        assert check({**main_s, "tool_input": {"command": _rem_opener}}) is not None
-        _rem_after = (
-            "cat > /tmp/note.txt <<'EOF'\n"
-            "a note body\n"
-            "EOF\n"
-            "git push origin main"
-        )
-        assert check({**main_s, "tool_input": {"command": _rem_after}}) is not None
-        # accepted residue (docstring): a push mention inside a quoted
-        # -m argument is not covered by heredoc stripping
-        assert check({**main_s, "tool_input": {"command": 'git commit -m "x\ngit push origin main"'}}) is None  # shlex folds the quoted text: silent today, via the token matcher, not via stripping
-
-        print("push-claim-reminder: all tests passed")
+        _selftest()
         sys.exit(0)
     sys.exit(main())

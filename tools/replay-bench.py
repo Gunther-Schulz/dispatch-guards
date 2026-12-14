@@ -108,6 +108,10 @@ WARN_MARKER = " WARN (staging): "
 # coverage_violations() checks both against the hooks directory and the
 # corpus on every full run, so neither can age silently.
 EXCLUDED_STATEFUL = {
+    "push-claim-reminder.py": "stateful since 2026-12-14: the verdict is "
+        "read off a repository's outgoing commits; its own --test builds "
+        "the repositories and runs the script end to end. A stdin-only "
+        "case would be a vacuous silent",
     "writer-claims-gate.py": "stateful: needs a claims store seeded "
         "across a PostToolUse/PreToolUse pair, which the bench never "
         "provides; a stdin-only case would be a vacuous silent",

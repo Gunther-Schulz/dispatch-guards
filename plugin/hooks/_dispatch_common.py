@@ -320,6 +320,7 @@ _DEFAULTS: dict = {
     "discovery_volume_bytes": 50000,
     "guard_modes": {},
     "write_claim_ttl_hours": 6,
+    "push_claim_exempt": [],
 }
 _POLICY_CACHE: dict | None = None
 _POLICY_META: dict | None = None
