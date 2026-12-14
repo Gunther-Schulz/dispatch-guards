@@ -565,6 +565,25 @@ evidence: BACKLOG.md:122-136
 blocked-by: NONE
 blocker-moot: dg-47 (the blocker closed before this item did)
 
+## dg-11
+grade: DROPPED
+requirement: READY 2026-08-20 — two unlabeled restatements in the forms.md EXECUTION tail (corpus-harmony F7 + F13) — record: BACKLOG.md:353
+goal: UNKNOWN
+write-set: UNKNOWN
+done-criterion: UNKNOWN
+evidence: BACKLOG.md:353-404
+blocked-by: NONE
+amend-reason: 2026-10-05 lc-312: the migrated question was shared by every item of its branch, so one ledger answer cleared all of them; it now names this item
+amended-blocked-by: 2026-10-05 decision regrade: was READY under the old carrier: READY is judged, never inherited (item dg-11)
+amend-reason: 2026-10-07 2026-10-07 re-grade pass: slots filled from the legacy body and a same-day premise check against the repo
+amended-goal: 2026-10-07 general-maintenance
+amended-write-set: 2026-10-07 plugin/skills/dispatch/references/forms.md,plugin/hooks/brief-reminder.py
+amended-done-criterion: 2026-10-07 Verifier: `python3 tools/check-doc-drift.py` green ... the 69-column wrap block ..., and a reader test — each labeled clause names the section it borrows from. Done when both labels are in the tail and the plugin is released.
+amended-evidence: 2026-10-07 RELAYED from the read-only lane sonnet-regrade-enum, 2026-10-07 (premise token PREMISE-LIVE): git show 3150a14:plugin/skills/dispatch/references/forms.md: EXECUTION tail starts :281; skip-count clause :290-294 and pathspec/shared-index clause :322-332 carry no `(source: ...)` parenthetical (the only labels in the tail are :286 `(source: §2, the delivery binding)`, :334-335 `(source: §1 amend rule)`, :337-338 `(source: §4 ownership rule)`). The third item: forms.md:82 `An idle agent without a report gets the report demanded (SendMessage),` still present; 'demanded via SendMessage' 0 hits (normalized; control: 'the report demanded (SendMessage)' 1 hit). Line number is 82, not the body's 52 (file grew). Desk is editing the file concurrently; read is of 3150a14. | Original body: BACKLOG.md blob bb93897, the line range in the first evidence line above.
+amended-blocked-by: 2026-10-07 NONE
+promote-reason: 2026-10-07 was READY under the old carrier and its premise is confirmed live today; the legacy body states design, verifier and write-set, now carried in the slots
+promoted-by: 2026-10-07 dispatch-guards-99 (opus desk, operator-delegated 2026-10-07: all decisions as the desk recommends)
+
 ## Archive (pre-migration)
 
 
