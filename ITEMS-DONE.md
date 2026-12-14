@@ -525,6 +525,23 @@ closed-met: none
 closed-decided: none
 closed-ref: 30a6b16dd386b1565284dfcb1f37855491f850e1
 
+## dg-37
+grade: DONE
+requirement: enumeration and matrix briefs: the bucket field carries the BARE TOKEN and nothing else; all qualification goes in the evidence field. forms.md §3b declares closed vocabularies but never field-exclusivity, and the gap let a lane decorate the enum — the one real FAIL-OPEN in a 25-row matrix was invisible to every tally, caught by a Counter, invisible to a read — record: dotfiles claude/records/df151-matrices-2026-09-12.md
+goal: general-maintenance
+write-set: plugin/skills/dispatch/references/forms.md,plugin/.claude-plugin/plugin.json,LEDGER.md
+done-criterion: forms.md §3b carries the bare-token sentence; ships in a version bump per the release flow; the JOURNAL line rides the same session in dotfiles per the dispatch-guards convention
+evidence: 2026-09-12, df-151 discovery wave: lane B wrote its reasoning INTO the enum field under a brief that declared the vocabulary but not exclusivity; the carrier doctrine's open-vocabulary decay reproduced in a data file. Matrices and reading caveat preserved at dotfiles claude/records/. Booked by the judgment desk after the drainage desk's cost-test veto correctly refused a dotfiles-side booking (wrong reader path) and correctly refused --source operator on a desk's ask (testimony, not the decision). Write-set collides with dg-35/dg-36 — the three bundle into one forms.md release
+blocked-by: NONE
+blocker-exercise: 2026-10-07 live 1 | accept arm: the same test over the installed 0.11.26 directory exits 0 (run 2026-10-07); refuse arm: the predicate as written exits 1 today, 0.11.27 not being installed
+amend-reason: 2026-10-07 the build landed; the entry now records its commit
+amended-evidence: 2026-10-07 BUILT 2026-10-07 at 75450728f6be. MEASURED by the desk: section 3b Taxonomy carries the bare-token sentence; journal line at dotfiles db353a5. RECALLED from the earlier slot: df-151 discovery wave 2026-09-12, matrices at dotfiles claude/records/.
+blocker-moot: evidence test -d $HOME/.claude/plugins/cache/dispatch-guards-marketplace/dispatch-guards/0.11.27  # built and verified; waits only on the 0.11.27 release reaching the installed plugin (operator act). A release that skips 0.11.27 needs this path edited (the predicate exited 0 at this close: the evidence arrived)
+closed-reason: 2026-12-14 the enumeration form demands one bare label per item and an UNPARSEABLE bucket
+closed-met: none
+closed-decided: none
+closed-ref: afe2e711bfff2dcb26a135a68c16c794d585fcce
+
 ## Archive (pre-migration)
 
 
