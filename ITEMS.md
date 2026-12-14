@@ -268,15 +268,6 @@ blocked-by: NONE
 amend-reason: 2026-10-07 the slot named hooks/, a path under no tracked directory; the guards live under plugin/hooks/
 amended-write-set: 2026-10-07 plugin/hooks/,plugin/skills/dispatch/SKILL.md
 
-## dg-48
-grade: PARKED
-requirement: deny() does not consult guard_modes, so brief-reminder's other three deny lanes (deny_text, tail_mode_mismatch, missing_sections) and push-claim-reminder's cannot be demoted by a site AT ALL. The hook's own main() comment states this and the Wave 0 probe confirmed it live (modes set to off did not stop the lane). This arc makes only missing_tail mode-aware, by ruling; whether deny() should consult the modes globally is open. Record: Wave 0 probe record finding 2 plus judgment-desk ruling 1 scope line, 2026-09-15
-goal: general-maintenance
-write-set: plugin/hooks/_dispatch_common.py,plugin/hooks/brief-reminder.py
-done-criterion: each of the three lanes either gains a mode-aware exit or carries a stated reason in its docstring for staying hard
-evidence: plugin/hooks/brief-reminder.py main() comment: the four deny() lanes are unaffected since deny() does not consult the modes at all; Wave 0 probe record finding 2 (live confirmation)
-blocked-by: decision should deny() consult guard_modes globally, given a fire-rate case for demoting any of the other three lanes
-
 ## dg-52
 grade: READY
 requirement: dev-notes/dispatch-OBSERVATIONS.md owes a maintenance pass: the session-start banner reported roughly 32 booked against roughly 0 drained over the last +30 percent stretch (33 commits), and this arc added a 4th incident to the channel-line entry on top of that. The carrier drains by applying each entry pre-formulated rule text or discarding it with a one-line reason, both recorded exits. Judgment-desk ruling at arc start 2026-09-15: flagged rather than ridden past, and booked as its own item at arc close rather than interleaved into a BUILD run

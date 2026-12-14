@@ -494,6 +494,20 @@ closed-met: none
 closed-decided: none
 closed-ref: afe2e711bfff2dcb26a135a68c16c794d585fcce, 30a6b16dd386b1565284dfcb1f37855491f850e1
 
+## dg-48
+grade: DONE
+requirement: deny() does not consult guard_modes, so brief-reminder's other three deny lanes (deny_text, tail_mode_mismatch, missing_sections) and push-claim-reminder's cannot be demoted by a site AT ALL. The hook's own main() comment states this and the Wave 0 probe confirmed it live (modes set to off did not stop the lane). This arc makes only missing_tail mode-aware, by ruling; whether deny() should consult the modes globally is open. Record: Wave 0 probe record finding 2 plus judgment-desk ruling 1 scope line, 2026-09-15
+goal: general-maintenance
+write-set: plugin/hooks/_dispatch_common.py,plugin/hooks/brief-reminder.py
+done-criterion: each of the three lanes either gains a mode-aware exit or carries a stated reason in its docstring for staying hard
+evidence: plugin/hooks/brief-reminder.py main() comment: the four deny() lanes are unaffected since deny() does not consult the modes at all; Wave 0 probe record finding 2 (live confirmation)
+blocked-by: NONE
+blocker-moot: should deny() consult guard_modes globally, given a fire-rate case for demoting any of the other three lanes
+closed-reason: 2026-12-14 the three brief-reminder lanes are gone and the push check is mode-aware
+closed-met: none
+closed-decided: none
+closed-ref: afe2e711bfff2dcb26a135a68c16c794d585fcce, 30a6b16dd386b1565284dfcb1f37855491f850e1
+
 ## Archive (pre-migration)
 
 

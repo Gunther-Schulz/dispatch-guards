@@ -208,3 +208,4 @@ dropped: dg-22 — duplicate home: the retirement trigger it holds is the same p
 dropped: dg-25 — no incident: two form ideas harvested from another framework (a report status enum, a bounded fix-loop), neither tied to a failure here; source kept at dev-notes/harvest-2026-08-06.md:103-110.
 decision: How does the 2026-10-07 backlog drain leave dg-52, dg-47, dg-42, dg-5 and dg-34, which it did not build? → dg-52, dg-47, dg-42 and dg-5 are ONE consolidation arc for a fresh session (basis on dg-52: 78 unapplied entries, 46 aimed at the file dg-47 cuts); dg-34 takes its own session. dg-8, dg-11, dg-29, dg-40 stay READY as booked. Desk ruling under the operator delegation of this date.
 decision: a corpus-maintenance session with its own operator GO → moot (closed by dg-47)
+decision: should deny() consult guard_modes globally, given a fire-rate case for demoting any of the other three lanes → moot (closed by dg-48)
