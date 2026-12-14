@@ -14,7 +14,8 @@ ONE LANE, verb DENY. It fires when an outgoing commit is both
   message of the session's transcript (the commit list the harness
   injects at session start does not count).
 The refusal lists the commits, which shows them, so the same push passes
-when it is sent again. A `git log` read beforehand, or an agent's report
+when it is sent again; where the transcript cannot be read, the fire log
+remembers the refusal. A `git log` read beforehand, or an agent's report
 naming its commit, has the same effect. Everything else is silent.
 
 The rule it computes is the old claim check: read the outgoing commits,
@@ -73,7 +74,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from _dispatch_common import (fire, fire_log, is_subagent,  # noqa: E402
+from _dispatch_common import (fire, fire_log, fire_log_path, is_subagent,  # noqa: E402
                               policy, remote_session_ids)
 
 _SOURCE = "dispatch-guards/push-claim-reminder"
@@ -434,10 +435,39 @@ def _is_conversation(line: bytes) -> bool:
 
 
 def set_mark(named: list) -> str:
-    """One name for a whole set of commits, so that a refusal which
-    listed only the first of many still counts as having shown them."""
+    """One name for a whole set of commits. A refusal carries it, so it
+    is recognised again, also where it listed only the first of many."""
     digest = hashlib.sha256("".join(sorted(s for s, _ in named)).encode())
     return "push-set-" + digest.hexdigest()[:12]
+
+
+def refused_before(named: list, payload: dict) -> bool:
+    """Whether the fire log holds this session's refusal of exactly this
+    set of commits. It carries the promise "send it again, it passes"
+    where the transcript cannot."""
+    mark, session = set_mark(named), payload.get("session_id")
+    try:
+        with open(fire_log_path(), encoding="utf-8") as f:
+            for line in f:
+                if mark in line and json.loads(line).get(
+                        "session_id") == session:
+                    return True
+    except (OSError, ValueError, AttributeError):
+        pass
+    return False
+
+
+def can_remember(payload: dict) -> bool:
+    """Whether a refusal would be found again, by either way."""
+    if os.access(payload.get("transcript_path") or "", os.R_OK):
+        return True
+    path = fire_log_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8"):
+            return True
+    except OSError:
+        return False
 
 
 # ── Verdict ──────────────────────────────────────────────────────────
@@ -480,8 +510,12 @@ def check(payload: dict) -> tuple | None:
         if moved:
             failed = "the same command moves the branch first"
         named, total = answer
-        if unseen(named, payload):
-            found.append((directory, named, total))
+        if unseen(named, payload) and not refused_before(named, payload):
+            if can_remember(payload):
+                found.append((directory, named, total))
+            else:
+                failed = (f"{len(named)} of {total} are not your own work "
+                          "and no record of a refusal can be kept")
     if found:
         lines = []
         for directory, named, total in found:
@@ -489,10 +523,10 @@ def check(payload: dict) -> tuple | None:
                          "commits are not your own work")
             lines += [f"  {line}" for _, line in named[:_MAX_NAMED]]
             if len(named) > _MAX_NAMED:
-                lines.append(f"  … and {len(named) - _MAX_NAMED} more "
-                             f"({set_mark(named)})")
+                lines.append(f"  … and {len(named) - _MAX_NAMED} more")
         return "deny", (
-            "This push would publish commits you have not looked at.\n"
+            "This push would publish commits you have not looked at ("
+            + ", ".join(set_mark(named) for _, named, _ in found) + ").\n"
             + "\n".join(lines) +
             "\nIf they are meant to go out, send the push again; it passes "
             "now that you have seen them. If not, do not push, and tell the "
@@ -722,8 +756,12 @@ def _selftest() -> None:
 
     # End to end: the emitted JSON and the fire record. The refusal is
     # what shows the commits, so the same push then passes.
+    calls = iter(range(99))
+
     def run(cmd, d):
+        # a new session id per call, so only the transcript can answer
         p = json.dumps({"tool_name": "Bash", "cwd": str(d),
+                        "session_id": f"s-run-{next(calls)}",
                         "transcript_path": str(transcript),
                         "tool_input": {"command": cmd}})
         return subprocess.run([sys.executable, os.path.realpath(__file__)],
@@ -753,12 +791,35 @@ def _selftest() -> None:
     for n in range(_MAX_NAMED + 1):
         commit(agent, f"c{n}")
     text = json.loads(run("git push", agent))["systemMessage"]
-    assert "more (push-set-" in text, text
+    assert "… and" in text and "(push-set-" in text, text
     show(text)
     assert run("git push", agent) == ""
+    # No transcript: the second identical push passes all the same, for
+    # this session and this set of commits only.
+    blind = repo("blind")
+    commit(blind, "theirs", "session_peer")
+
+    def run_blind(session="s-blind", path=str(tmp / "gone.jsonl"), log=None):
+        p = json.dumps({"tool_name": "Bash", "cwd": str(blind),
+                        "session_id": session, "transcript_path": path,
+                        "tool_input": {"command": "git push"}})
+        env = dict(os.environ)
+        if log:
+            env["CLAUDE_DISPATCH_GUARDS_FIRELOG"] = log
+        return subprocess.run([sys.executable, os.path.realpath(__file__)],
+                              input=p, capture_output=True, text=True,
+                              env=env).stdout
+
+    assert '"deny"' in run_blind() and run_blind() == ""
+    assert '"deny"' in run_blind("s-2", "") and run_blind("s-2", "") == ""
+    commit(blind, "theirs, newer", "session_peer")
+    assert '"deny"' in run_blind() and run_blind() == ""
+    for _ in range(2):      # nothing can be remembered: said, not denied
+        out = run_blind("s-3", log="/proc/nope/f.jsonl")
+        assert '"deny"' not in out and "could not read" in out, out
     modes = [json.loads(ln)["mode"] for ln in
              (tmp / "fires.jsonl").read_text().splitlines()]
-    assert set(modes) == {"deny"} and len(modes) == 5, modes
+    assert set(modes) == {"deny"} and len(modes) == 8, modes
     # a site can demote the lane
     (tmp / "policy.json").write_text(
         json.dumps({"guard_modes": {"push-claim-reminder": "off"}}))
