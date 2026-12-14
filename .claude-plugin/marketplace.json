@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "dispatch-guards",
-      "description": "Model gate, push gate, brief/report reminders, report enforcer, dispatch log — the hook side of a dispatch discipline.",
+      "description": "What a brief settles and how agent work is integrated, plus guards: model gate with standing agent rules, push and amend gates, writer collision warnings, dispatch log.",
       "source": "./plugin"
     }
   ]
