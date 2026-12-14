@@ -177,12 +177,11 @@ portable half above.
 
 ### Haiku — the register's certification basis
 
-No gate denies haiku and none asks — the register, not a veto, is
-what places it. Certified as of 2026-08-10: fixed-schema enumeration,
-on a paired haiku-vs-sonnet probe over identical enumeration briefs
-with criteria committed before any arm output, tied at full marks for
-a third of the sonnet price. Outside a certified class haiku is not
-the default — a misroute there is prose-governed, not blocked.
+No gate denies haiku and none asks: the register places it. No class
+is certified now (2026-12-14). Fixed-schema enumeration was, on a
+paired haiku-vs-sonnet probe of 2026-08-10, and went back to
+`eval-open` because the model has changed since. Until it is probed
+again, haiku is not the default for anything.
 
 ### Veto-gates — conduct at the dialog
 
