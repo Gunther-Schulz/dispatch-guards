@@ -542,6 +542,19 @@ closed-met: none
 closed-decided: none
 closed-ref: afe2e711bfff2dcb26a135a68c16c794d585fcce
 
+## dg-56
+grade: DONE
+requirement: The global corpus drops its horizon mechanics (corpus-shrink arc, map rows I3b + F6c: dotfiles claude/records/corpus-shrink-map-2026-11-02.md); the dispatch skill section 4 is their home, and today section 4 still prescribes a bare background sleep the pre-shrink corpus forbade.
+goal: general-maintenance
+write-set: plugin/skills/dispatch/SKILL.md
+done-criterion: SKILL.md section 4 carries the pre-shrink corpus clauses (git show corpus-pre-shrink-2026-11-02:plugin/modules/insurance.md in ethos: Dispatched work + Horizon sizing and firing; fixing.md: the silence-instrument sentences on delta baseline, per-pass anchor resolution, baseline shown at arming), each kept or dispositioned; the bare-sleep vs poll contradiction is resolved one way and stated.
+evidence: MEASURED: SKILL.md section 4 reads "as its own background timer (a sleep <horizon> whose exit re-invokes the session)"; the pre-shrink corpus Insurance bullet reads "Never a bare background sleep". RELAYED: map graded PASS at the assessment desk 2026-11-02.
+blocked-by: NONE
+closed-reason: 2026-12-14 the bare background sleep is gone; the skill asks for a wake-up and the global corpus kept the poll form
+closed-met: none
+closed-decided: none
+closed-ref: afe2e711bfff2dcb26a135a68c16c794d585fcce
+
 ## Archive (pre-migration)
 
 

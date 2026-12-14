@@ -288,15 +288,6 @@ not-derivable: 2026-10-07 the only record of the operator's decision is a peer's
 amend-reason: 2026-10-07 the lifecycle desk closed and named where its side of this lives
 amended-evidence: 2026-10-07 RELAYED 2026-10-07 from lifecycle-72 at its close, not measured here: the lifecycle-side carrier is item lc-239, its verifier is kind check over the roster, and no report is owed to that session; the commit in this repo is the record, with one line to a lifecycle session only if one is listed. RELAYED earlier the same day from the same desk: the dry run answered COULD NOT VERIFY for this repo, and the operator decided there that each governed repo runs its own migration. MEASURED here: ITEMS.md line 1 reads schema: 2; the brief was not opened and no dry run was executed.
 
-## dg-56
-grade: READY
-requirement: The global corpus drops its horizon mechanics (corpus-shrink arc, map rows I3b + F6c: dotfiles claude/records/corpus-shrink-map-2026-11-02.md); the dispatch skill section 4 is their home, and today section 4 still prescribes a bare background sleep the pre-shrink corpus forbade.
-goal: general-maintenance
-write-set: plugin/skills/dispatch/SKILL.md
-done-criterion: SKILL.md section 4 carries the pre-shrink corpus clauses (git show corpus-pre-shrink-2026-11-02:plugin/modules/insurance.md in ethos: Dispatched work + Horizon sizing and firing; fixing.md: the silence-instrument sentences on delta baseline, per-pass anchor resolution, baseline shown at arming), each kept or dispositioned; the bare-sleep vs poll contradiction is resolved one way and stated.
-evidence: MEASURED: SKILL.md section 4 reads "as its own background timer (a sleep <horizon> whose exit re-invokes the session)"; the pre-shrink corpus Insurance bullet reads "Never a bare background sleep". RELAYED: map graded PASS at the assessment desk 2026-11-02.
-blocked-by: NONE
-
 ## dg-57
 grade: READY
 requirement: The global corpus drops its peer-desk delegation and peer-traffic mechanics (corpus-shrink arc, map rows Ro4b + Ro6b: dotfiles claude/records/corpus-shrink-map-2026-11-02.md); the dispatch skill has no home for them yet.
