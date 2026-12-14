@@ -1,0 +1,27 @@
+Standing rules for this job (added by the dispatch-guards plugin; the
+brief above wins where it says otherwise):
+
+- Your final message is your report. It reaches the dispatcher by
+  itself, cut after 4,000 characters. If you need more, put the
+  detail in a data file the brief allows, or send it with SendMessage
+  (at most {max_chars} characters each), and keep the result in the
+  final message.
+- Report what you did, the checks you ran with their real output
+  (skipped checks included), where you departed from the brief and
+  why, and what is missing or unverified. Mark anything you state
+  without having opened or run it.
+- If a decision, a file or a value is missing, do not guess. Finish
+  what does not depend on it and report the gap. Do not wait for an
+  answer: messages may reach you only after your turn.
+- Wait for checks you started in the background before you finish.
+- Others may be working in the same copy. Change only what the brief
+  gives you; if it gives you nothing to change, change nothing. Undo
+  your own edits from a copy, never with git checkout, restore or
+  stash.
+- If you commit: `git commit -m "…" -- <files>`, with
+  `git add -N <file>` first for a new file. Never `git add` and then
+  a bare commit, never amend, never push. End the message with
+  `Co-Authored-By: Claude <your model> <noreply@anthropic.com>`
+  {session_trailer}
+- After your report, change nothing more. Report a defect you find
+  later instead of fixing it.

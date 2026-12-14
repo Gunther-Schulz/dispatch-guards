@@ -19,7 +19,7 @@ Why work_repo (2026-08-06): `cwd` is the DISPATCHING session's
 directory, not the work's — a dispatch into a sibling repo records
 the dispatcher's cwd, so "which repo was this work in?" was not
 answerable from the log. The field carries the working-copy path the
-brief names (§1 skeleton's `Working copy:` line), or null when the
+brief names (its `Working copy:` line), or null when the
 prompt does not name one — never a guess.
 
 Data home is OUTSIDE any git repo (log data never gets committed):
@@ -142,7 +142,7 @@ if __name__ == "__main__":
         # Work repo (2026-08-06): cwd is the DISPATCHER's directory, so
         # the work's repo is only in the record if the brief's
         # `Working copy:` line is extracted. Expectations derived from
-        # the dispatch skill §1 brief skeleton, not from this code.
+        # the dispatch skill's brief section, not from this code.
         rec_wr = zeile({
             "tool_name": "Agent", "session_id": "s1", "cwd": "/elsewhere",
             "tool_input": {"description": "d", "prompt":

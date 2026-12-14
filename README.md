@@ -6,12 +6,11 @@ not — this plugin carries both sides.
 
 ## Skills
 
-- **`dispatch`** — the dispatch discipline itself: decision-complete
-  briefs (§1), the closing-report form and brief tails
-  (`references/forms.md`, §§2–3), dispatcher duties (§4),
-  tier-readiness register (§6), Codex routing
-  (`references/codex-routing.md`, §7). The `dispatch-skill-gate`
-  hook demands this skill be loaded before any dispatch.
+- **`dispatch`** — what a brief must settle, git safety in a shared
+  working copy, how reports come back, what to check before
+  integrating; references for the model choice, the roadmap and
+  enumeration forms, tier-readiness and Codex. The
+  `dispatch-skill-gate` hook demands it before any dispatch.
 - **`executor`** — the receiving side: conduct of execution for a
   session running a brief or a repo devbook (§1 — grounding
   literalism, "done" is the check's own output, gaps surface never
@@ -29,18 +28,13 @@ All three are model-invoked — they trigger from their descriptions;
 | Guard | Event | What it enforces |
 |---|---|---|
 | `dispatch-skill-gate` | PreToolUse Agent\|Task\|Workflow | the `dispatch` skill must be loaded in the dispatching context's transcript (session-scoped) before any dispatch — replaces the old read-by-convention |
-| `agent-model-gate` | PreToolUse Agent\|Task\|Workflow | explicit `model` on generic agent types (still denies); a missing or wrongly-prefixed `<model>-` NAME is now **rewritten**, not denied — `hookSpecificOutput.updatedInput` sets `name` to `<model>-<slug>` (slug from the existing name when present, else the description, slugified; 2026-09-15 verb conversion, guard-rewrite arc item 1) so the call proceeds instead of bouncing back for recomposition; a legacy `<model>: ` title prefix, if present, must still mirror the model field and denies on mismatch — that check takes precedence over a pending name rewrite; per-policy deny/ask tiers; Workflow launches always ask; **escalation lane** — an ask-tier dispatch *from a subagent* is denied, not asked: escalation is the dispatcher's decision, the subagent returns the question |
-| `brief-reminder` | PreToolUse Agent\|Task | **denies on the computable slice of §§1-2**, reminds on the judgment half. Three HARD deny lanes, all `Agent`-only, unaffected by `guard_modes`: a MAILBOX-lane (named) dispatch whose prompt names no report channel (a named agent's final text reaches no one); a pasted tail whose channel line contradicts the dispatch's lane — which `name` alone decides — either direction; an execution-tail brief missing its §1 grounding-basis or write-boundaries section. A brief lacking the §2 tail block — searched in the prompt *and* in any brief FILE the prompt names — is now MODE-AWARE and split by whether the brief's body DECLARES it writes (a write-boundary or commit-plan marker, the same body-marker idiom the section lane already uses): the DECIDABLE class is **rewritten**, not denied — `hookSpecificOutput.updatedInput` appends the shipped EXECUTION tail from `references/forms.md`, channel line filled from `name` presence, under both `deny` and `warn` (the repair is the action, not a punishment grade; 2026-09-15 verb conversion, guard-rewrite arc item 2); the AMBIGUOUS class (no such marker — read-only is never positively decided or auto-appended) keeps the deny, now demotable to `warn` for the first time. An execution-tail brief carrying no §1 commit-plan section stays a mode-aware deny (promoted from staged WARN 2026-09-15 on its fire record — 39 post-repair warn fires, no false fire recorded, df-238). Plus one staged WARN lane, ordered last so it can shadow no deny: an execution-tail brief naming a registered class devbook with no 64-hex fingerprint pin. The `guard_modes` key `brief-reminder` now governs THREE fire()-routed lanes (the missing-tail ambiguous-class exit, the promoted commit-plan deny, and the staged pin warn) — a site override moves all three together; `off` silences the missing-tail lane entirely for both its classes. Otherwise one reminder line before every dispatch (brief decision-complete? report channel named?), plus a non-blocking base advisory on `isolation: "worktree"` calls |
+| `agent-model-gate` | PreToolUse Agent\|Task\|Workflow | explicit `model` on generic agent types, else blocked; per-policy deny/ask tiers; Workflow launches always ask; an ask-tier dispatch *from a subagent* is denied (it returns the question). It also **repairs** the call: a missing `<model>-` name prefix is added, and the standing rules (`skills/dispatch/references/agent-rules.md`: how to report, gaps, commit safety) are appended to the brief of the generic types that can write |
 | `subagent-push-gate` | PreToolUse Bash | denies `git`/`gh` push in a subagent context — subagents commit unpushed, the dispatcher pushes after verification |
 | `push-claim-reminder` | PreToolUse Bash | compares the outgoing commits' `Claude-Session:` trailers with the running session and stays **silent when all are its own**. Commits of another session, or with no trailer, are named beside a plain push; a push fused with `git commit` or `git log` is **denied** while such a commit is already waiting. Where the pushed copy cannot be established it says so. Repositories in `push_claim_exempt` are skipped; subagent context excluded, `subagent-push-gate` already denies it |
 | `amend-gate` | PreToolUse Bash | `git commit --amend` on a shared working copy: denies it flatly in a subagent context (amend is COMMIT-granular — it can swallow a co-writer's landed commit at HEAD; make a new commit instead), reminds in the main session (check `git log -1 --format=%(trailers)` shows your own trailer before amending) |
 | `worktree-config-gate` | PreToolUse Bash | **staged, default-warn** — a shared-config write (`git remote add\|remove\|rename\|set-url\|set-head\|set-branches`, or a non-`--worktree` `git config` write) issued from inside a linked worktree, where it rewrites `.git/config` for every checkout including the main clone. `git remote` has no `--worktree` form at all, which is what makes it the trap. Worktree detection is git's own (`rev-parse --git-dir` vs `--git-common-dir`), run only after the token shape matches; the correct recipe (`git config --worktree …`) and writes aimed elsewhere (`--global`, `--system`, `--file`) never fire |
-| `report-reminder` | PostToolUse Agent\|Task | one line next to every dispatch result: check the closing report, verify claims in the artifact |
-| `report-enforcer` | SubagentStop | instructs a stopping subagent to actually SEND its closing report (a named/mailbox agent's final text reaches no one) |
 | `message-payload-gate` | PreToolUse SendMessage | denies oversized string messages from a subagent to its dispatcher — payload belongs in a file, the message carries the pointer: an injected payload occupies the dispatcher's context for the rest of the session (it has also coincided with full prompt-cache rewrites — correlation recorded but unproven, `dev-notes/payload-cache-correlation.md`; the lane rests on context economy alone); dispatcher→subagent stays free |
 | `dispatch-log` | PostToolUse Agent\|Task | appends one mechanical JSONL line per dispatch (`~/.local/share/claude/dispatch-log.jsonl`, `$CLAUDE_DISPATCH_LOG` override) |
-| `discovery-volume-reminder` | PostToolUse Bash\|Grep\|Glob | advisory line when a search result ≥ `discovery_volume_bytes` lands in main-session context — the discovery-dispatch routing rule may apply; measures the harness's `persistedOutputSize`, since the hook-visible body is truncated |
-| `report-form-gate` | PreToolUse SendMessage | **staged, default-warn** — a report-shaped subagent message (≥4 distinct `(a)`–`(h)` slot markers) missing required §2 slots a–g fires naming them; read-only (verifier/discovery) returns carry no markers and pass untouched |
 | `writer-claims-gate` | PreToolUse+PostToolUse Write\|Edit | **staged, default-warn** — PostToolUse records subagent write claims (TTL `write_claim_ttl_hours`); PreToolUse fires on a cross-agent same-file write, and reminds (never denies) the main session when a live subagent claimed the file (§4 mirror duty). Claims store: `~/.local/share/claude/write-claims.jsonl` (`$CLAUDE_DISPATCH_GUARDS_CLAIMS` override) |
 | `writer-reservation-gate` | PreToolUse Bash + PostToolUse Write\|Edit + Stop | **staged, default-warn** — reserves the whole WORKING COPY, not paths: PostToolUse claims it automatically on the first write, PreToolUse warns at `git commit` when a different, unexpired session holds it, Stop releases (90-min TTL otherwise). `git commit` takes the whole working-tree state of every path it names, so a disjoint path set is no defence — the commit is what serializes. Complements `writer-claims-gate`, which records SUBAGENT writes only and so cannot see a main-session co-writer. Record: `<git-dir>/writer-reservation.json`, never committed |
 
@@ -92,8 +86,8 @@ just lets you shape them to your site.
 
 | Surface | Configures | When absent |
 |---|---|---|
-| `~/.claude/dispatch-guards.json` | tier policy — deny/ask tiers, guard modes, message/discovery thresholds (key-by-key reference: [Mechanism vs. policy](#mechanism-vs-policy), next section) | shipped defaults active: no tier denied, none forced to ask, every guard at its shipped mode |
-| `~/.claude/readiness.json` | which recurring procedures are certified for a cheaper tier (dispatch skill §6) | loud, per dispatch: `brief-reminder` states no register was readable, treat as NO certified classes — dispatches still run, just without a certified cheap-tier shortcut ([What this does not ship](#what-this-does-not-ship)) |
+| `~/.claude/dispatch-guards.json` | tier policy — deny/ask tiers, guard modes, message threshold (key-by-key reference: [Mechanism vs. policy](#mechanism-vs-policy), next section) | shipped defaults active: no tier denied, none forced to ask, every guard at its shipped mode |
+| `~/.claude/readiness.json` | which recurring procedures are certified for a cheaper tier (`references/tier-readiness.md`) | no certified classes — dispatches still run, just without a certified cheap-tier shortcut ([What this does not ship](#what-this-does-not-ship)) |
 | `references/routing.md`'s `## Site overlay` section | your concrete model lineup, cost/pool bindings, standing routing decisions ([a starter corpus](#a-starter-corpus--real-and-dated) below is a worked example; blank template: `references/routing-overlay-template.md`) | the portable tier-ROLE rules still apply — no concrete lineup, no stale numbers pretending to be yours |
 
 Check what your install is actually running on:
@@ -118,8 +112,7 @@ generic reminder wording). Site policy lives in
   "deny_models": ["haiku"],
   "ask_models": ["fable"],
   "discipline_doc": "dispatch skill",
-  "max_message_chars": 3000,
-  "discovery_volume_bytes": 50000,
+  "max_message_chars": 8000,
   "guard_modes": {"writer-claims-gate": "warn"},
   "write_claim_ttl_hours": 6,
   "push_claim_exempt": ["~/dev/dotfiles"]
@@ -135,16 +128,14 @@ generic reminder wording). Site policy lives in
   escalating agent should be the one deciding. Note the lane ignores the
   generic-type restriction — a pinned agent type is the same spend from
   the same context.
-- `discipline_doc` — when set, reminder texts cite it (`… §1`, `… §2`);
+- `discipline_doc` — when set, guard texts cite it by section;
   unset, wording stays generic.
 - `max_message_chars` — payload-gate threshold for subagent→dispatcher
-  messages (default 3000).
-- `discovery_volume_bytes` — discovery-volume-reminder threshold for
-  main-session search results (default 50000).
+  messages (default 8000).
 - `guard_modes` — per-guard deny-lane mode (`deny`/`warn`/`off`);
   unset guards keep their shipped default (`deny` for the
-  established gates, `warn` for the staged report-form and
-  writer-claims lanes).
+  established gates, `warn` for the staged writer
+  and worktree lanes).
 - `write_claim_ttl_hours` — writer-claims freshness window
   (default 6).
 - `push_claim_exempt` — repositories (paths, worktrees included)
@@ -180,8 +171,8 @@ have no local counterpart:
   still does not decide *whether* to delegate — that seam fires
   before any skill loads.
 - **`~/.claude/readiness.json`**, the tier-readiness register behind
-  skill §6. The plugin never creates it, by §6's own rule: a register
-  nothing reads is dead weight. Ignore §6 until some recurring
+  `references/tier-readiness.md`. The plugin never creates it: a
+  register nothing reads is dead weight. Ignore it until some recurring
   procedure actually earns certification, then create the file at
   that moment.
 - **A spawn-depth cap.** The author additionally caps subagent
@@ -195,13 +186,7 @@ have no local counterpart:
 Citations reading "CLAUDE.md" inside the skills are provenance
 labels — they mark where a rule came from, while the rule itself is
 stated in full on the page. Without that corpus you lose the
-footnote, not the rule. Two rules flipped direction in 0.10.0 and
-are canonical HERE: the decision-complete bar (skill §1, with the
-system-placement clause) and the veto-cheap naming conventions
-(§1, the model rides the NAME). The author's corpus now points at
-this skill for both; a site corpus keeps only the seam conventions
-that fire before any skill loads (route line, intake gauge,
-brief-family dispatch default) and the veto principle.
+footnote, not the rule.
 
 ### A starter corpus — real, and dated
 

@@ -2,7 +2,7 @@
 """PreToolUse+PostToolUse(Write|Edit) gate: per-file writer claims —
 the mechanical slice of "one writer per working copy; parallel writers
 need disjoint, brief-named ownership" (corpus Insurance / dispatch
-skill §1; harvest 2026-08-06 item 5, source idea:
+skill; harvest 2026-08-06 item 5, source idea:
 kitepon-rgb/dotagents' writer-reservation lock, re-shaped from an
 explicit-release lock to TTL'd claims because stale locks are the
 known failure of release-based schemes).
@@ -17,14 +17,13 @@ One file, two events (payload `hook_event_name` discriminates):
   `write_claim_ttl_hours`, default 6) on the same file by ANOTHER
   agent → fire. DEFAULT-WARN (staged lane): brief-sanctioned
   serialization ("second agent touches the shared file after the
-  first's commit lands", skill §1 ladder) is legitimate same-file
+  first's commit lands") is legitimate same-file
   writing this hook cannot see, and a stale claim outliving its agent
   false-fires by construction — the lane earns "deny" only through
   the fire-rate review (guard_modes).
 - PreToolUse, MAIN session: a fresh subagent claim on the file →
-  one-line additionalContext reminder, never a deny — the §4 mirror
-  duty ("before writing in the same working copy, treat a reported
-  named/mailbox agent as a live writer"); main-session denies train the
+  one-line additionalContext reminder, never a deny (dispatch
+  skill: an agent's files stay its own until it has reported); main-session denies train the
   override reflex.
 
 Both PreToolUse lanes RELIEVE a claim whose file has no uncommitted
@@ -205,13 +204,13 @@ def check(payload: dict, now: float | None = None):
         return ("fire", (
             f"Writer-claims gate: {path} was written by another agent "
             f"({owner}) within the claim TTL — write sets must be "
-            "DISJOINT per file (dispatch skill §1); overlap means the "
+            "DISJOINT per file (dispatch skill); overlap means the "
             "brief serializes the edits. If your brief names this file "
             "as yours after the co-writer's commit landed, this is the "
             "sanctioned serialization — proceed; otherwise surface the "
             "overlap to your dispatcher as a gap, don't write over it."))
     return ("remind", (
-        f"Writer-claims note (§4 mirror duty): a subagent ({owner}) "
+        f"Writer-claims note: a subagent ({owner}) "
         f"wrote {path} within the claim TTL and may still be a live "
         "writer. Book its closing report / close its lane before "
         "writing here, or check `git status` for its uncommitted work "
@@ -416,7 +415,7 @@ if __name__ == "__main__":
             # main-session reminder → plain additionalContext, no exit
             ret, out, exited = run_main(json.dumps(pl("PreToolUse", "Write")))
             assert not exited and ret == 0
-            assert "mirror duty" in json.loads(out)["hookSpecificOutput"][
+            assert "Writer-claims note" in json.loads(out)["hookSpecificOutput"][
                 "additionalContext"]
             # PostToolUse e2e records
             run_main(json.dumps(pl("PostToolUse", "Write", "c3")))

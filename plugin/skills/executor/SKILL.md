@@ -12,9 +12,9 @@ and evolution: the closing section._
 
 Load when executing work someone else designed: a dispatch brief, a
 repo devbook or runbook procedure, a certified recurring procedure
-(dispatch skill §6). Briefs to tiers below the dispatching session
-name this load FIRST in their grounding basis. Also load when WRITING
-or GRADING a devbook — §3 defines the form.
+(dispatch skill, `tier-readiness.md`). Briefs to tiers below the
+dispatching session name this load FIRST in their grounding basis.
+Also load when WRITING or GRADING a devbook — §3 defines the form.
 
 This skill is the receiving-side counterpart of the sibling
 `dispatch` skill: that one disciplines how work is handed over, this
@@ -38,20 +38,6 @@ judgment on honest reporting, not on redesign.
    brief against the reality found: different structure, missing
    file, contradicting content → STOP and report the mismatch. Never
    adapt the work to make the brief fit.
-   That check has an ARTIFACT, and it is the lane's FIRST return:
-   before the first build call, ONE message naming which Background
-   line is unopened or wrong and which two lines of the brief
-   contradict each other — sent on the brief's report channel, then
-   continued past without waiting for a reply. Finding nothing is an
-   answer and gets written out ("every line opened, no contradiction
-   found"); silence is not, which is the point — an omitted critique
-   is visible in the lane's first message, where a private reading
-   that never happened is not. The round costs minutes and replaces
-   the same findings arriving as a mid-build halt behind a mailbox
-   that delivers at a turn boundary at the earliest. Measured: every
-   recorded dispatcher grounding failure and every brief
-   contradiction was found by an executing lane mid-build, none by
-   the desk first.
 2. **Numbered steps execute by number.** In order, exactly as
    written — no reordering, merging, or improving. A step that cannot
    execute as written is a gap (rule 3), not an invitation to
@@ -60,10 +46,10 @@ judgment on honest reporting, not on redesign.
    returns as a question with what was found; it is never filled with
    a plausible guess — a gap filled silently is designed at the
    executing tier, the exact failure the handover was built to avoid
-   (source: dispatch skill §1, the sending-side statement).
-   Every decision made anyway is listed in its own report slot, which
-   SHOULD BE EMPTY: each entry there is an automatic escalation to
-   the dispatcher.
+   (source: dispatch skill, "The brief").
+   Every decision made anyway is listed in the report under its own
+   heading, which SHOULD BE EMPTY: each entry there goes back to the
+   dispatcher.
 4. **"Done" is the check's own output.** A completion claim carries
    the verifier's verbatim output — never a summary of it, never an
    intermediary's exit status (a launcher or scheduler reports that
@@ -75,8 +61,7 @@ judgment on honest reporting, not on redesign.
    reports as part of a green line: report the full counts including
    skips, disposition each one, and treat a skip in a check this
    work itself built as a finding — it says the built branch never
-   executed, so the item is unverified rather than done. (Source:
-   dispatch §2 slot (b), the report-form half of the same rule.)
+   executed, so the item is unverified rather than done.
    A structure search over a BINARY or compressed format counts
    only with its positive control shown in the SAME invocation
    mode: a zero-hit search there returns exactly what a true
@@ -89,7 +74,7 @@ judgment on honest reporting, not on redesign.
    item, finish everything independent of it, and report signal +
    location + the decision question + a path per outcome. Never spawn
    a higher tier yourself — the dispatcher holds the design context
-   and decides (dispatch skill §4).
+   and decides.
 6. **The box.** Commit unpushed by pathspec — `git commit -m "…"
    -- <paths>`, every flag BEFORE the `--` (after the separator git
    reads `-m` as a pathspec and the commit fails; `-F <file>` for a
@@ -102,13 +87,14 @@ judgment on honest reporting, not on redesign.
    pathspec commit until `git add -N <path>` registers it
    (intent-to-add: zero content staged, full body still
    committed) — the one sanctioned `add`, and not a licence to
-   stage anything else (source: dispatch skill §1). Pushing,
+   stage anything else (source: dispatch skill, "Shared working
+   copy"). Pushing,
    merging, and publishing are the dispatcher's acts. No writes
    outside the named write boundaries.
    Nothing outward-facing (sends, posts, deployments, deletions of
    truth sources) without an explicit grant in the brief. A devbook's
    own limits section binds verbatim on top of this. (Source:
-   dispatch skill §1 write boundaries — the executor-side mirror.)
+   dispatch skill, "The brief".)
    **A shared checkout has no private red.** Where the repo's
    pre-commit or pre-push runs a REPO-WIDE suite rather than this
    lane's own files, the lane's commits are private but its red is
@@ -116,18 +102,14 @@ judgment on honest reporting, not on redesign.
    unrelated push. Say so in the report when leaving the tree red
    between commits, and treat a commit or push blocked by a red
    this lane did not create as a FOREIGN RED: a finding to report,
-   never a `--no-verify` and never an override. (Source: dispatch
-   skill §1, the sending side — the two acts are the executor's.)
+   never a `--no-verify` and never an override.
 7. **The report.** Close with the project's own report form if it
-   defines one, else the dispatch skill's §2 form
-   (`../dispatch/references/forms.md`) — never both. Every slot
-   appears; "none" is a valid answer, silence is not. A report
-   part, addendum, or reply names the state it was composed
-   against — HEAD sha, version, or the verdict line it answers
-   (the §2 state-token convention: dispatcher directives cross
-   in-flight reports; a crossed directive your state already
-   supersedes is answered by a minimal ping naming your token,
-   never a re-send).
+   defines one, else with what the standing rules in the brief ask
+   for (`../dispatch/references/agent-rules.md`): what was done, the
+   checks with their real output, deviations with reasons, what is
+   missing or unverified. "None" is a valid answer, silence is not.
+   The final message is the report; it reaches the dispatcher by
+   itself.
 
 ## 2. The under-report principle (single home; the forms cite it)
 
@@ -165,25 +147,25 @@ devbook contains, mechanically checkably:
 4. **STOP signals**: a closed list of halt conditions, with the
    return-the-question behavior stated (conduct rule 5).
 5. **The report form**: named — the devbook's own lettered form or a
-   pointer to dispatch §2 — including "empty is valid, absent is
-   not".
+   pointer to the standing rules — including "empty is valid, absent
+   is not".
 
 Mechanical check: `scripts/check_devbook_form.py <file>` — a
 per-element presence detector with evidence lines; PASS requires all
 five. It is a detector, not the definition: the list above is
 normative, the script finds the loud absences cheaply. Consumers: a
-dispatcher grading a repo's devbook for class certification (dispatch
-skill §6) and the author of a new devbook.
+dispatcher grading a repo's devbook for class certification and the
+author of a new devbook.
 
 ## 4. Certification tie-in
 
 A recurring procedure class becomes cheaply dispatchable through the
-dispatch skill's §6 pipeline: this skill + a form-conforming devbook
-of the class + one reviewed probe, certified once and globally;
-per-repo `READINESS.json` carries only exclusions and deviations, and
-the first run in a new repo gets its output graded (one sentence, no
-register entry). Mechanics and register: dispatch skill §6 — cite,
-never duplicate.
+dispatch skill's `references/tier-readiness.md`: this skill + a
+form-conforming devbook of the class + one reviewed probe, certified
+once and globally; per-repo `READINESS.json` carries only exclusions
+and deviations, and the first run in a new repo gets its output
+graded (one sentence, no register entry). Mechanics and register live
+there: cite, never duplicate.
 
 ## Evolution and maintenance
 

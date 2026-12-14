@@ -144,8 +144,8 @@ restores the bug without a word.
 Both failures are silent, and both decide WHICH branch was under
 test. So a worktree lane's report names the branches its environment
 made reachable. And integration re-runs the suite in the MAIN
-checkout before anything is pushed (source: dispatch skill §4,
-verify in the artifact — this is its worktree case) — "no
+checkout before anything is pushed (source: dispatch skill,
+"When it comes back" — this is its worktree case) — "no
 regression" measured in a worktree holds for the worktree.
 
 ## The integrity check that catches every config escape
@@ -195,8 +195,7 @@ hashes; the writer is the one that moves it.
   cherry-pick, or an explicit drop.
 - Reader/probe worktrees have no integration moment, so nothing
   else will remove them — but removal is TERMINAL: it closes the
-  agent's resume channel (harness binding, stamped in the dispatch
-  skill's §1 worktree recipe), and a booked finding is the cheapest
+  agent's resume channel (harness binding, as of 2026-08-15), and a booked finding is the cheapest
   place a follow-up question ever gets asked. Remove once the
   findings are booked AND interrogated, never at booking.
 

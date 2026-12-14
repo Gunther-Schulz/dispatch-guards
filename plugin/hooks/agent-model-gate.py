@@ -1,165 +1,59 @@
 #!/usr/bin/env python3
-"""PreToolUse gate: agent dispatches must choose the model EXPLICITLY.
+"""PreToolUse(Agent|Task|Workflow) gate: the model is chosen, visible,
+and confirmed where it is expensive; the brief carries the standing
+rules.
 
-Enforces the mechanical half of the model-routing discipline
-(site corpus "Model routing for dispatches"; project-side e.g.
-pbs-doc/PROZESS.md §1a): an agent spawn with no `model` field still
-inherits the session model (most expensive case: Fable) — the gate blocks
-the call and forces a deliberate choice. Whether the choice is CORRECT no
-hook can check; that stays judgment + gate over the result.
+Lanes, in order:
 
-Exceptions: agent types that pin their own model in their definition
-(plugin agents "plugin:name" and other specialized types) — forcing an
-override there would be backwards.
+- WORKFLOW, verb ASK. Every launch. A script's agent() calls never
+  reach this hook and inherit the session model when they name none, so
+  a fable session's workflow is an unseen fable fan-out (2026-07-19).
+- ESCALATION, verb DENY. An ask-tier dispatch FROM a subagent
+  (2026-07-28). It would brief its own reviewer and inherit the blind
+  spot it means to escape; whether to escalate is the dispatcher's
+  question, not the operator's veto. Applies to pinned types too.
+  "Above yourself" in general is not computable, since hook input
+  carries no caller model, so the rest stays prose (dispatch skill,
+  "When it comes back").
+- MODEL, verb BLOCK. A generic type without an explicit `model`, or with
+  one the site denies. An Explore dispatch without one once ran on the
+  session's top tier by accident (2026-07-11). The block is the point:
+  it makes someone choose. Types that pin their own model are exempt.
+- TITLE MIRROR, verb BLOCK. A title that starts `<model>: ` must match
+  the `model` field.
+- NAME, verb REWRITE (2026-09-15, deny before that). The teammate panel
+  renders the name and nothing else, so a generic dispatch is named
+  `<model>-<slug>`; a missing or wrongly prefixed name is repaired from
+  the name, else the description. A leading word equal to the call's own
+  model is stripped first; another model's word is information and
+  stays.
+- STANDING RULES, verb REWRITE (2026-12-14). The dispatch skill's
+  `references/agent-rules.md` is appended to the prompt of the generic
+  types that can write (RULED_TYPES), once, with the session's own
+  `Claude-Session:` trailer and the site's message limit filled in. It
+  replaces brief-reminder, which denied a brief until the dispatcher had
+  pasted a tail, and the hooks that nagged about the report. Delivery is
+  what this secures, never obedience.
+- ASK TIER, verb ASK. Every generic dispatch to a tier in `ask_models`
+  (operator decision 2026-07-19, after a review harness fanned out eight
+  top-tier agents unasked). The dialog is a veto on a decision already
+  made.
 
-Occasion (evidence, 2026-07-11): an Explore dispatch "survey the B/C
-landscape" without an override unintentionally ran on Fable instead of Opus.
+One output carries every repair, together with the dialog where one is
+due. Matching hooks each see the original call, so a second rewriting
+hook would compete with this one; and from 2026-09-15 to 2026-12-14 the
+name rewrite returned before the ask lane, so a fable dispatch without a
+`fable-` name ran with no dialog.
 
-Extension (2026-07-18): the dispatch title
-(`description`) must start with the strict prefix `<model>: ` (colon +
-space, free text after — operator-picked format) so every dispatch
-shows its model live in the UI, and the prefix must equal the `model`
-field — the doubling is a verified mirror (mini-checksum), not a
-second truth source. Scope: only the generic ENFORCED_TYPES below;
-agents whose definition pins their model need neither field nor prefix.
+Why the rules say the final text arrives: since harness 2.1.251 the idle
+notification of a named agent carries it in `result`, cut at 4,000
+characters. Measured 2026-12-14 over the transcripts: 0 of 1,227 notices
+up to 2.1.247 carried one, 1,841 of 1,844 from 2.1.251 to 2.1.341 did.
+Before that a named agent's final text reached no one.
 
-Fable brake (2026-07-19, fail-safe for the site corpus fable cost
-facts): EVERY fable dispatch forces the permission
-dialog — an explicit model choice proved insufficient cost control
-when a review harness fanned out 8×fable (~100k tokens each) on one
-GO-less turn. The gate cannot judge the brief's fit; the dialog
-hands that call to the operator BEFORE anything
-starts (operator decision 2026-07-19: control per yes/no, no budget
-or counter semantics). Stateless by design. Dialogs speak veto
-voice: the decision arrives made, the operator cancels or lets
-pass — the dialog never prescribes what a fable dispatch must be.
-
-Workflow lane (same day): Workflow launches ask unconditionally —
-script-internal agent() calls never pass through PreToolUse Agent
-hooks, and an agent() without a model override inherits the session
-model, so a fable session's workflow is an ungated fable fan-out.
-The dialog tells the operator to check the script's model overrides.
-
-Name lane (2026-07-19, evening): a dispatch that sets `name` (for
-SendMessage addressing) must prefix it `<model>-` — the teammate
-panel renders the NAME plus prompt text, never the description, so
-a title-only prefix is invisible exactly where the operator looks
-(observed: "draft-vet" showed no model). Names can't contain ": "
-(charset [A-Za-z0-9_-]), hence the hyphen form.
-
-Title lane narrowed to the UNNAMED case (2026-08-02): since the panel
-never renders the description for a named dispatch, requiring BOTH
-prefixes there bought nothing and taxed the title — the model rides
-the surface the panel actually renders. So: `name` set → the name
-carries the model and the title prefix is optional; no `name` → the
-title prefix stays required (it is then the only visible carrier).
-When a title prefix IS present it must still mirror the model field;
-the mini-checksum is unchanged. Observed live: a named dispatch
-renders as "<name>  <prompt excerpt>" with the title absent entirely.
-Corpus homes: the dispatch skill §1 + site corpus veto-gate
-conventions, amended the same day — this hook is their enforcement,
-and the amendment landing without it was the divergence that
-surfaced the lane.
-
-Name lane made mandatory (2026-08-08, operator decision): EVERY
-generic dispatch is NAMED `<model>-<slug>`, panel style
-`<model>-<slug>  <clean description>`. The name is the only model
-carrier: the panel renders it, the title stays clean prose. So a
-missing `name` now blocks, and the unnamed/title-prefix REQUIREMENT
-is retired — the 2026-07-18 title extension and the 2026-08-02
-narrowing are superseded (kept above as history). The mirror check
-survives: a title that DOES start `<model>: ` must still match the
-model field, and a matching prefix is tolerated rather than
-rejected — style prefers none, tolerance keeps the false-fire
-surface at zero.
-Why the title lane could retire: it existed for the SYNCHRONOUS
-dispatch, where no name is set and the title is the only carrier.
-The controlled re-probe (forms.md §2) found no sync LAUNCH MODE to
-carry a title: the Agent tool takes no `run_in_background`
-parameter, an UNNAMED dispatch launches as a background task whose
-completion notification delivers its final text, and `name` alone
-selects that lane against the mailbox one. An unnamed dispatch is
-then reachable only by pinned types, which this gate exempts
-anyway — so the lane guards nothing.
-CAVEAT, and it is why forms.md now decides the lane by a PER-SESSION
-schema probe rather than a dated binding: the harness has withdrawn
-`name` from the Agent schema mid-session, and in such a session the
-synchronous shape is all there is. This gate's mandatory-name lane
-then denies every GENERIC dispatch, since the mandate cannot be
-satisfied at all. That is deliberate and stays: the guarded failure
-— a dispatch whose model is invisible where the operator watches —
-does not stop being a failure because the schema moved, and the
-route in that state is the operator, never a silent workaround.
-
-Verb conversion, name lane (2026-09-15, guard-rewrite arc item 1,
-`docs/directives/2026-09-15-guard-rewrite-arc.md`): the missing-name
-and wrong-prefix denies above are now a REWRITE, not a bounce. The
-gate computes `<model>-<slug>` — slug from the existing `name` when
-one is present, else from `description`, with a leading legacy
-`<model>:`/`<model>-` prefix stripped from EITHER source when that
-leading word equals this call's own validated model (dg-49 for the
-description path, dg-50 transposing it to the name path); a
-DIFFERENT model's leading word is information and stays. Then
-lowercased, anything outside `[a-z0-9_-]` collapsed to one `-`,
-trimmed, capped ~24 chars, fallback `task` on an empty result — and
-emits it via
-`hookSpecificOutput.updatedInput` with NO `permissionDecision` field,
-the shape `docs/audits/wave0-probe-record-2026-09-15.md` found
-correct (arms b2/b3: applies with no forced allow, permission flow
-still runs unforced on a rewritten call). That record measured
-`updatedInput` on the `prompt` and `command` fields, never on `name`
-itself. The nearest direct evidence for THIS field is one field
-over: the directive's Origin section records a live test in which
-an added `model: haiku` on an Agent call took effect and showed in
-the recorded call — same tool, sibling top-level field — so the
-name rewrite generalizes from a sibling, not across tool kinds.
-The residual stands rather than being argued away: `name` itself
-is unprobed until this lane's first live fire, and the staging
-noted below is the instrument that covers exactly that gap. Any
-state where the
-rewrite cannot be computed still denies (never a silent pass), though
-`_slugify`'s `task` fallback means this should not occur in practice.
-This is a verb CONVERSION under the three-verbs rule (CLAUDE.md):
-the lane carries its 2026-08-08 day-one-blocking status forward
-unconditionally — it was never a default-warn lane and is not being
-re-staged, just repaired instead of bounced. Unaffected: missing or
-denied model still denies (a routing forcing-function — the deny IS
-the point, choosing is what it exists to force), the title-mirror
-mismatch still denies and takes PRECEDENCE over a pending name
-rewrite (a call failing both checks gets the mismatch deny, never a
-silent partial repair), and the escalation/Workflow/fable lanes are
-untouched. Fire log: a rewrite logs `mode="rewrite"`, reason naming
-old name -> new name, so the fire-rate review can grade this lane
-like any other.
-
-Accepted residue: agent types that pin their model in their
-definition bypass the gate entirely for the model/title checks
-(ENFORCED_TYPES scope; the escalation lane below still applies);
-and SendMessage RESUMES of an already-approved agent pass no Agent
-hook — one GO covers the spawn and its continuations.
-
-Escalation lane (2026-07-28): an ask-tier dispatch FROM a subagent is
-DENIED, not asked — a subagent needing a tier above its own returns the
-question to its dispatcher, which decides and dispatches. Basis: the
-escalating agent would write the brief for its own reviewer, and it is
-the context least able to state that question fairly — could it see the
-flaw well enough to brief someone on it, it would mostly have caught it;
-escalation-from-below inherits the blind spot it means to escape. Deny
-rather than ask is deliberate: the operator's veto answers "is this
-dispatch worth it", never "should this agent be the one deciding".
-Scope, and why it cannot be general: hook input carries NO caller model
-(hooks reference: only SessionStart may receive `model`; there is no
-$CLAUDE_MODEL), so "above yourself" is NOT computable — only the
-ask-tier case is mechanically decidable, and the general rule stays
-prose (dispatch skill §4). Subagents dispatching sideways or
-down are untouched; nesting itself stays legal — the governing knob
-is the harness setting CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH (3 layers
-by default), which a site may cap independently of this gate; read it
-there rather than from this line, which states the gate's own
-indifference to depth and not the depth a given site allows.
-Binding as-of 2026-07-28: PreToolUse fires inside subagents and the
-input carries `agent_id` — CONFIRMED live (this gate and the push gate
-both observed biting from a subagent context, not merely bite-tested).
+Accepted residue: SendMessage resumes of an approved agent pass no Agent
+hook; the rules are skipped where their file cannot be read, and for a
+prompt that already carries their first line.
 """
 import json
 import os
@@ -167,11 +61,51 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from _dispatch_common import ask, deny, doc_ref, is_subagent, policy  # noqa: E402
+from _dispatch_common import (ask, deny, doc_ref, fire_log,  # noqa: E402
+                              is_subagent, policy, remote_session_ids)
+
+_SOURCE = "dispatch-guards/agent-model-gate"
 
 # Generic types with no model pinning in their definition: here the choice
 # MUST be in the call. A missing subagent_type defaults to general-purpose.
 ENFORCED_TYPES = {"general-purpose", "Explore", "Plan", "claude", None, ""}
+
+# The generic types that can write; the standing rules go to these.
+RULED_TYPES = {"general-purpose", "claude", None, ""}
+_RULES_PATH = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.realpath(__file__)),
+    "..", "skills", "dispatch", "references", "agent-rules.md"))
+_RULES_MARK = "Standing rules for this job"
+
+
+def standing_rules(payload: dict) -> str | None:
+    """references/agent-rules.md with its two placeholders filled, or
+    None when the file cannot be read. Read at fire time, so the text
+    has one home."""
+    try:
+        with open(_RULES_PATH, encoding="utf-8") as f:
+            text = f.read().strip()
+    except OSError:
+        return None
+    ids = remote_session_ids(payload)
+    trailer = (f"and `Claude-Session: https://claude.ai/code/{ids[-1]}`."
+               if ids else "and any other trailer you were given.")
+    return (text.replace("{max_chars}", f"{policy()['max_message_chars']:,}")
+            .replace("{session_trailer}", trailer))
+
+
+def with_rules(tool_input: dict, payload: dict) -> str | None:
+    """The prompt with the standing rules appended, or None = leave it
+    (a type that gets none, no prompt, rules already there, or rules
+    unreadable)."""
+    prompt = tool_input.get("prompt")
+    if (tool_input.get("subagent_type") not in RULED_TYPES
+            or not isinstance(prompt, str) or not prompt.strip()
+            or _RULES_MARK in prompt):
+        return None
+    rules = standing_rules(payload)
+    return f"{prompt.rstrip()}\n\n{rules}" if rules else None
+
 
 def _allowed_models() -> set:
     return set(policy()["models"])
@@ -186,14 +120,8 @@ def _title_re():
 def check(tool_input: dict) -> str | None:
     """Return an error message for a lane that STILL DENIES, or None.
 
-    None covers three cases, not just "allow through": a
-    specialized/pinned agent type (nothing here applies), an enforced
-    type with a valid non-denied model and a clean title (nothing to
-    fix), and — since 2026-09-15 — an enforced type with a valid
-    non-denied model whose `name` is missing or wrongly prefixed.
-    That last case used to deny here; it is now a REWRITE, computed
-    by compute_name_rewrite() and applied in main() — check() itself
-    never emits it (see the docstring's "Verb conversion" note)."""
+    None also covers a missing or wrongly prefixed `name`: that is a
+    repair, applied in main()."""
     subagent = tool_input.get("subagent_type")
     if subagent not in ENFORCED_TYPES:
         return None  # specialized/plugin agent: its definition pins the model
@@ -419,7 +347,7 @@ def escalation_deny(payload: dict) -> str | None:
         "agent's. Return the question to your dispatcher (report the "
         "evidence and what you could not settle at your tier); it "
         "decides and dispatches. Basis: briefing your own reviewer "
-        f"inherits the blind spot it is meant to escape ({doc_ref('§4')}). "
+        f"inherits the blind spot it is meant to escape ({doc_ref('When it comes back')}). "
         "Dispatching sideways or down is unaffected."
     )
 
@@ -438,55 +366,44 @@ def main() -> int:
             "model-Override das Session-Modell — in einer Fable-Session "
             "ein ungegateter Fable-Fan-out. Vor dem GO: model-Overrides "
             "im Script prüfen." + undelivered_note(payload),
-            source="dispatch-guards/agent-model-gate", payload=payload,
+            source=_SOURCE, payload=payload,
         )
     if payload.get("tool_name") not in ("Agent", "Task"):
         return 0
     if grund := escalation_deny(payload):
-        deny(grund, source="dispatch-guards/agent-model-gate",
+        deny(grund, source=_SOURCE,
              payload=payload)  # before the name check and the ask: an escalating subagent gets the return-the-question rule, not a name lesson or the dialog
     tool_input = payload.get("tool_input") or {}
     error = check(tool_input)
     if error:
-        from _dispatch_common import fire_log
-        fire_log("dispatch-guards/agent-model-gate", "block", error, payload)
+        fire_log(_SOURCE, "block", error, payload)
         print(error, file=sys.stderr)
         return 2  # blocking; stderr goes back as feedback to the main agent
-    # check() returned None: either a pinned type (nothing applies), or
-    # an enforced type with a valid non-denied model and a clean title.
-    # In the latter case a name issue may still need the REWRITE repair
-    # (2026-09-15 verb conversion — see module docstring).
-    subagent = tool_input.get("subagent_type")
+    # Repairs: the name, and the standing rules under the brief. Both go
+    # out in ONE updatedInput, and together with the dialog where the
+    # tier asks for one. A rewrite that returned first used to skip it.
+    new_input = dict(tool_input)
     model = tool_input.get("model")
-    if subagent in ENFORCED_TYPES and model in _allowed_models():
-        from _dispatch_common import fire_log
+    if tool_input.get("subagent_type") in ENFORCED_TYPES:
         new_name, ok = _rewrite_or_none(tool_input, model)
         if not ok:
             reason = (
                 "Model gate: could not compute a `<model>-<slug>` name "
-                f"for this dispatch ({doc_ref('§5')}) — falling back to "
-                f'the explicit-name requirement. Add name: "{model}-'
-                '<slug>" yourself.'
+                f"for this dispatch. Add name: \"{model}-<slug>\" yourself."
             )
-            fire_log("dispatch-guards/agent-model-gate", "block", reason, payload)
+            fire_log(_SOURCE, "block", reason, payload)
             print(reason, file=sys.stderr)
             return 2
         if new_name is not None:
-            old_name = tool_input.get("name") or "(none)"
-            reason = (
-                f"Model gate: rewrote name {old_name!r} -> {new_name!r} "
-                f"({model}-<slug> convention; {doc_ref('§5')})."
-            )
-            new_input = dict(tool_input)
             new_input["name"] = new_name
-            fire_log("dispatch-guards/agent-model-gate", "rewrite", reason, payload)
-            print(json.dumps({
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "updatedInput": new_input,
-                }
-            }))
-            return 0
+            old_name = tool_input.get("name") or "(none)"
+            fire_log(_SOURCE, "rewrite",
+                     f"Model gate: rewrote name {old_name!r} -> "
+                     f"{new_name!r}.", payload)
+        prompt = with_rules(tool_input, payload)
+        if prompt is not None:
+            new_input["prompt"] = prompt
+    changed = new_input != tool_input
     if needs_model_ask(tool_input):
         desc = (tool_input.get("description") or "").strip()
         ask(  # exits 0 with permissionDecision "ask"
@@ -495,8 +412,12 @@ def main() -> int:
             "auf begrenztem Artefakt. Die Entscheidung ist getroffen — "
             "abbrechen, wenn der Einsatz sie nicht rechtfertigt."
             + undelivered_note(payload),
-            source="dispatch-guards/agent-model-gate", payload=payload,
+            source=_SOURCE, payload=payload,
+            updated_input=new_input if changed else None,
         )
+    if changed:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "updatedInput": new_input}}))
     return 0
 
 
@@ -715,8 +636,6 @@ if __name__ == "__main__":
                                     "description": "opus: Grind logs"})
         assert not needs_model_ask({"subagent_type": "plugin-dev:agent-creator",
                                     "model": "fable"})  # pinned type: bypass
-        # doc_ref now renders into the REWRITE reason, not a check() deny —
-        # the name-missing case moved off check() entirely (2026-09-15).
         _fl3 = os_mod.path.join(tempfile.mkdtemp(), "fires.jsonl")
         env3 = dict(os_mod.environ)
         env3["CLAUDE_DISPATCH_GUARDS_CONFIG"] = cfgp
@@ -727,8 +646,52 @@ if __name__ == "__main__":
                 "model": "opus", "description": "Fix tests"}}),
             capture_output=True, text=True, env=env3)
         assert _proc3.returncode == 0, (_proc3.returncode, _proc3.stdout)
-        _fires3 = [json.loads(_l) for _l in open(_fl3, encoding="utf-8")]
-        assert any("dispatch skill §5" in _f["reason"] for _f in _fires3), _fires3
+
+        # ── Standing rules: appended once, in the same updatedInput as the
+        # name, never to a pinned or read-only type ──
+        def _gate(ti, cfg=cfgp, **extra):
+            env3["CLAUDE_DISPATCH_GUARDS_CONFIG"] = cfg
+            out = _sp_test.run(
+                [sys.executable, os_mod.path.realpath(__file__)],
+                input=json.dumps({"tool_name": "Agent", "tool_input": ti,
+                                  **extra}),
+                capture_output=True, text=True, env=env3).stdout
+            return json.loads(out)["hookSpecificOutput"] if out else None
+        _tr = os_mod.path.join(tempfile.mkdtemp(), "t.jsonl")
+        with open(_tr, "w", encoding="utf-8") as _f:
+            for _s in ("session_old", "session_now"):
+                _f.write(json.dumps({"type": "attachment", "attachment": {
+                    "type": "remote_session_change",
+                    "url": f"https://claude.ai/code/{_s}"}}) + "\n")
+        env3.pop("CLAUDE_CODE_BRIDGE_SESSION_ID", None)
+        _h = _gate({"model": "opus", "description": "Fix tests",
+                    "prompt": "Do X.\n"}, transcript_path=_tr)
+        _p = _h["updatedInput"]["prompt"]
+        assert _h["updatedInput"]["name"] == "opus-fix-tests"
+        assert "permissionDecision" not in _h
+        assert _p.startswith("Do X.\n\nStanding rules for this job"), _p
+        assert "Claude-Session: https://claude.ai/code/session_now`" in _p
+        assert "session_old" not in _p and "{" not in _p, _p
+        assert "8,000 characters" in _p, _p
+        # a second pass over the repaired call changes nothing
+        assert _gate(_h["updatedInput"], transcript_path=_tr) is None
+        assert "Claude-Session" not in _gate(
+            {"model": "opus", "name": "opus-x", "prompt": "Y"}
+        )["updatedInput"]["prompt"]                  # no id known: none made up
+        for _ti in ({"subagent_type": "Explore", "model": "sonnet",
+                     "name": "sonnet-x", "prompt": "Y"},
+                    {"subagent_type": "statusline-setup", "prompt": "Y"},
+                    {"subagent_type": "fork", "prompt": "Y"}):
+            assert _gate(_ti) is None, _ti
+        # The fable dialog survives a repair. Until 2026-12-14 the name
+        # rewrite returned first and an unprefixed fable dispatch ran
+        # without the dialog.
+        for _ti in ({"model": "fable", "prompt": "Y"},
+                    {"model": "fable", "name": "fable-x", "prompt": "Y"}):
+            _h = _gate(_ti)
+            assert _h["permissionDecision"] == "ask", _h
+            assert _h["updatedInput"]["name"].startswith("fable-"), _h
+            assert "Standing rules" in _h["updatedInput"]["prompt"], _h
         os_mod.unlink = None  # noqa: keep tempfile (test artifact)
         # Workflow lane (2026-07-19): every Workflow launch asks.
         assert needs_workflow_ask({"tool_name": "Workflow"})

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """PreToolUse(Bash) gate: git commit --amend on a shared working copy.
 
-Enforces the dispatch skill §1's amend rule: amend is
+Enforces the dispatch skill's amend rule ("Shared
+working copy"): amend is
 COMMIT-granular, not file-granular — file disjointness (targeted
 `git add <path>`) does not reach it. `git commit --amend` rewrites
 whatever commit sits at HEAD, and on a working copy shared between
@@ -101,7 +102,7 @@ def is_amend_command(cmd: str) -> bool:
 
 def deny_reason() -> str:
     return (
-        f"Amend gate ({doc_ref('§1')}): `git commit --amend` is denied "
+        f"Amend gate ({doc_ref('Shared working copy')}): `git commit --amend` is denied "
         "in a subagent context. Amend is COMMIT-granular — it rewrites "
         "whatever commit sits at HEAD, and on a shared working copy "
         "HEAD may be a co-writer's landed commit, not yours. Make a "
@@ -114,7 +115,7 @@ def deny_reason() -> str:
 
 def reminder_text() -> str:
     return (
-        f"Amend starting ({doc_ref('§1')}): amend rewrites whatever "
+        f"Amend starting ({doc_ref('Shared working copy')}): amend rewrites whatever "
         "commit is at HEAD, not necessarily yours. On a working copy "
         "any co-writer (agent, peer session) has touched, run `git log "
         "-1 --format=%(trailers)` first and confirm HEAD carries your "

@@ -21,6 +21,12 @@ receiver's context is small. So: in a SUBAGENT context, a string
 message beyond `max_message_chars` is denied with the file+pointer
 instruction. Structured (object) messages — protocol responses — pass.
 
+The limit is 8,000 characters since 2026-12-14 (was 3,000). Of the 196
+denials since 2026-11-03, 137 were at most 8,000 long, half of them
+under 4,000: the sender paid a rewrite, or split one report into as many
+as nine parts, to save the receiver about 2,000 tokens. The 59 longer
+ones ran up to 34,000, which is what a file is for.
+
 Fail-open on parse errors; `--test` bite-test included.
 """
 from __future__ import annotations
@@ -32,7 +38,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from _dispatch_common import fire, is_subagent, policy  # noqa: E402
 
-DEFAULT_MAX = 3000
+DEFAULT_MAX = 8000
 
 
 def max_chars() -> int:
@@ -79,7 +85,7 @@ if __name__ == "__main__":
         os.environ["CLAUDE_DISPATCH_GUARDS_CONFIG"] = "/nonexistent"
         from _dispatch_common import _reset_policy_cache
         _reset_policy_cache()
-        gross = "x" * 4000
+        gross = "x" * 9000
         klein = "kurzer Bericht, Datei: /tmp/x.md"
         # Subagent + groß → deny
         assert check({"tool_name": "SendMessage", "agent_id": "a1",

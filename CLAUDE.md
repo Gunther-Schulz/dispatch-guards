@@ -114,7 +114,7 @@ are not — this repo carries both sides, and the split is the design.
   payload corpus, `check-doc-drift.py`, and `lane-cost.py` (measures
   what a fan-out actually cost from its own transcripts, and the
   crossover call-count above which splitting a read-only lane pays
-  on tokens alone — the sizing question §1's write-boundary join
+  on tokens alone — the sizing question a write-boundary join
   cannot answer for read lanes).
 - `README.md` — humans deciding whether to install; the guard roster
   and the site-policy schema live there.
@@ -130,17 +130,13 @@ them before any commit that touches hooks, skills, or the corpus.
 #    false-fire regressions.
 python3 tools/replay-bench.py
 
-# 1a. The bench's OWN isolation — the environment premises it pins.
-#     Its classification is TYPE-only, so a case's rendered CONTENT can
-#     move with an unpinned environment file while the counts stay green:
-#     measured 2026-08-20, every brief-reminder case was reading the
-#     operator's real ~/.claude/readiness.json. Red-proven by removing the
-#     pin (two failures: output identity, and a planted sentinel class
-#     reaching the render).
+# 1a. The bench's OWN isolation: no case may read the operator's real
+#     site policy. Its classification is type-only, so an unpinned
+#     environment file can move what a case exercises unseen.
 python3 tools/replay-bench.py --test
 
 # 2. Per-guard bite-tests — the function-arm net, and the only net for
-#    the six guards the bench does not cover. Run in a subshell that
+#    the guards the bench does not cover. Run in a subshell that
 #    redirects XDG_DATA_HOME to a fresh temp dir: fire_log_path()
 #    falls back to $XDG_DATA_HOME/claude/dispatch-guards-fires.jsonl
 #    whenever a bite calls deny()/fire() without pinning
@@ -166,8 +162,8 @@ python3 plugin/skills/executor/scripts/check_devbook_form.py --test
 python3 plugin/skills/worktree/scripts/worktree_doctor.py --test
 
 # 3b. Doc-vs-mechanism drift: the guard roster, the shipped skills,
-#     the §2 report slots and the policy schema are each stated in
-#     both prose and a mechanism. Proven red on the two real
+#     and the policy schema are each stated in both prose and a
+#     mechanism. Proven red on the two real
 #     omissions the 2026-08-06 review found by reading.
 python3 tools/check-doc-drift.py
 
@@ -205,12 +201,9 @@ A guard change additionally extends `tools/corpus/guards.jsonl` — the
 bench scores only the cases the corpus enumerates, so an unextended
 corpus reports clean on an untested lane.
 
-An edit to the EXECUTION tail in
-`plugin/skills/dispatch/references/forms.md` and the
-`EXECUTION_TAIL_BG` literal in `plugin/hooks/brief-reminder.py` ride
-ONE commit: the drift check compares the two on normalized text, so a
-tail edit is red until the literal moves with it. A brief whose write
-set holds one of the two files and not the other cannot land.
+The rules every dispatched agent gets have ONE home,
+`plugin/skills/dispatch/references/agent-rules.md`; agent-model-gate
+reads it at fire time and fills `{max_chars}` and `{session_trailer}`.
 
 ## Carve-outs
 

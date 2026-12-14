@@ -178,9 +178,8 @@ def deny(reason: str, source: str = "dispatch-guards",
     exit that wrote nothing, so every lane calling it directly was
     invisible to the very log the review reads, while the same
     guard's fire()-routed lanes appeared normally. Measured on the
-    shipped payload: brief-reminder's four deny lanes and
-    push-claim-reminder's had zero log entries all-time, against 673
-    for one fire()-routed lane.
+    shipped payload: five deny lanes had zero log entries all-time,
+    against 673 for one fire()-routed lane.
 
     payload is optional so a caller with no hook input still denies;
     passing it is what fills session/agent/tool/shape in the record,
@@ -192,8 +191,11 @@ def deny(reason: str, source: str = "dispatch-guards",
 
 
 def ask(reason: str, source: str = "dispatch-guards",
-        payload: dict | None = None) -> None:
+        payload: dict | None = None,
+        updated_input: dict | None = None) -> None:
     """Emit an 'ask' payload (force the permission dialog) and exit 0.
+    `updated_input` repairs the call the dialog asks about: one output
+    carries both, because a rewrite emitted alone skips the dialog.
 
     reason is duplicated as systemMessage: the dialog does not visibly
     render permissionDecisionReason (live finding 2026-07-18, see
@@ -206,6 +208,7 @@ def ask(reason: str, source: str = "dispatch-guards",
             "hookEventName": "PreToolUse",
             "permissionDecision": "ask",
             "permissionDecisionReason": reason,
+            **({"updatedInput": updated_input} if updated_input else {}),
         }
     }))
     sys.exit(0)
@@ -285,9 +288,9 @@ def fire(reason: str, source: str = "dispatch-guards",
     or PostToolUse lane passes its own event. Verb: none changes —
     this is plumbing under the existing lanes. RECORDED LIMIT: that
     the harness requires a matching hookEventName for the injection
-    to be delivered is a convention read from report-enforcer's
-    bites, not a measured harness behaviour; a session tightening
-    this should measure it rather than inherit it."""
+    to be delivered is a convention, not a measured harness
+    behaviour; a session tightening this should measure it rather
+    than inherit it."""
     mode = guard_mode(source, default_mode)
     fire_log(source, mode, reason, payload)
     if mode == "deny":
@@ -316,8 +319,7 @@ _DEFAULTS: dict = {
     "deny_models": [],
     "ask_models": [],
     "discipline_doc": None,
-    "max_message_chars": 3000,
-    "discovery_volume_bytes": 50000,
+    "max_message_chars": 8000,
     "guard_modes": {},
     "write_claim_ttl_hours": 6,
     "push_claim_exempt": [],
@@ -362,9 +364,38 @@ def _reset_policy_cache() -> None:
 
 
 def doc_ref(section: str) -> str:
-    """A citable pointer into the site's discipline doc, or generic wording."""
+    """A citable pointer into the site's discipline doc, or generic
+    wording. `section` is a heading of the dispatch skill."""
     doc = policy().get("discipline_doc")
-    return f"{doc} {section}" if doc else "your dispatch discipline"
+    return f'{doc}, "{section}"' if doc else "your dispatch discipline"
+
+
+# ── Which session is this ────────────────────────────────────────────────
+def remote_session_ids(payload: dict) -> list:
+    """The ids this session writes into `Claude-Session:` trailers,
+    newest last. They are not the hook input's session_id: the harness
+    records each one as a `remote_session_change` attachment in the
+    transcript, and a resumed session has several (as of 2026-12-14).
+    Empty when none is known."""
+    ids = []
+    try:
+        with open(payload.get("transcript_path") or "", "rb") as f:
+            for line in f:
+                if b'"remote_session_change"' not in line:
+                    continue
+                try:
+                    a = json.loads(line).get("attachment")
+                except (ValueError, AttributeError):
+                    continue
+                if isinstance(a, dict) and \
+                        a.get("type") == "remote_session_change":
+                    ids.append(str(a.get("url") or "").rstrip("/")
+                               .rsplit("/", 1)[-1])
+    except OSError:
+        pass
+    if not ids:
+        ids.append(os.environ.get("CLAUDE_CODE_BRIDGE_SESSION_ID") or "")
+    return [i for i in ids if i]
 
 
 # ── Command shape + push detection ───────────────────────────────────────
@@ -623,36 +654,11 @@ def _doctor_site_policy() -> list:
     return out
 
 
-def _load_brief_reminder():
-    """brief-reminder.py imported by path — the hyphen rules out a plain
-    import (mirrors tools/check-doc-drift.py's `_brief_reminder`, the
-    only other cross-file load in this repo). Returns None rather than
-    raising: the doctor reports, it never gates on its own machinery."""
-    import importlib.util
-    here = os.path.dirname(os.path.realpath(__file__))
-    path = os.path.join(here, "brief-reminder.py")
-    spec = importlib.util.spec_from_file_location(
-        "_brief_reminder_doctor", path)
-    if spec is None or spec.loader is None:
-        return None
-    module = importlib.util.module_from_spec(spec)
-    try:
-        spec.loader.exec_module(module)
-    except Exception:
-        return None
-    return module
-
-
 def _doctor_register() -> list:
-    """Readiness register surface. Path comes from brief-reminder's own
-    `_register_path` helper — no new path-resolution logic here."""
+    """Readiness register surface: whether the class register the
+    dispatch skill points at exists."""
     out = ["Tier-readiness register (readiness.json)"]
-    mod = _load_brief_reminder()
-    if mod is None or not hasattr(mod, "_register_path"):
-        out.append("  path consulted: could not resolve "
-                    "(brief-reminder.py not importable)")
-        return out
-    pfad = mod._register_path()
+    pfad = os.path.expanduser("~/.claude/readiness.json")
     out.append(f"  path consulted: {pfad}")
     if os.path.isfile(pfad):
         out.append("  register file: present")
@@ -822,7 +828,7 @@ if __name__ == "__main__" and "--test" in sys.argv:
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             try:
-                deny("hard no", source="dispatch-guards/brief-reminder",
+                deny("hard no", source="dispatch-guards/some-gate",
                      payload={"session_id": "s3", "tool_name": "Agent",
                               "agent_id": "a9"})
             except SystemExit as e:
@@ -836,7 +842,7 @@ if __name__ == "__main__" and "--test" in sys.argv:
         assert len(lines) == 5, len(lines)
         modes = [ln["mode"] for ln in lines]
         assert modes == ["warn", "deny", "off", "ask", "deny"], modes
-        assert lines[4]["guard"] == "brief-reminder"
+        assert lines[4]["guard"] == "some-gate"
         assert lines[4]["session_id"] == "s3"
         assert lines[4]["agent_id"] == "a9"
         assert lines[0]["guard"] == "amend-gate"

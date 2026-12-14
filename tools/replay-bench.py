@@ -13,10 +13,11 @@ Survey items 2+4 converge here: this IS the end-to-end deny-arm test.
 
 Boundary: STATELESS guards only. The bench never seeds state, so the
 stateful gates are EXCLUDED by a declared dict (EXCLUDED_STATEFUL:
+`push-claim-reminder` — a repository with outgoing commits,
 `writer-claims-gate` — a claims store seeded across a
 PostToolUse/PreToolUse pair — and `writer-reservation-gate` — a
 reservation object inside a real git dir): a stdin-only case for
-either would be a vacuous `silent`, and each one's end-to-end
+any of them would be a vacuous `silent`, and each one's end-to-end
 coverage lives inside its own `--test`, which can seed that state.
 A hook with no corpus case that is NOT stateful is a named debt, the
 second declared dict (UNCOVERED_DECLARED). Both dicts are VERIFIED on
@@ -26,11 +27,9 @@ sits in exactly one dict, no member has a case, no member names a
 missing file; a violation prints the hook and the rule and exits 1.
 
 Isolation: every run pins CLAUDE_DISPATCH_GUARDS_CONFIG,
-CLAUDE_DISPATCH_GUARDS_FIRELOG, CLAUDE_DISPATCH_GUARDS_CLAIMS and
-CLAUDE_DISPATCH_GUARDS_REGISTER into a per-run temp dir, so a bench
-run never reads the site config or the operator's real
-~/.claude/readiness.json, and never appends to the real fire log or
-claims store.
+CLAUDE_DISPATCH_GUARDS_FIRELOG and CLAUDE_DISPATCH_GUARDS_CLAIMS into
+a per-run temp dir, so a bench run never reads the site config and
+never appends to the real fire log or claims store.
 
 Corpus format (JSONL, one case per line):
 
@@ -44,13 +43,6 @@ Corpus format (JSONL, one case per line):
                                       # CLAUDE_DISPATCH_GUARDS_CONFIG
     "transcript_events": [...]        # written to a temp .jsonl whose path
                                       # is injected as payload.transcript_path
-    "register": {...}                 # written as JSON to tmp/register-<i>.json
-                                      # and pinned as
-                                      # CLAUDE_DISPATCH_GUARDS_REGISTER
-                                      # (dg-43, 2026-10-07); absent, the pin
-                                      # stays a path that never exists
-                                      # (register-<i>-absent.json). Register
-                                      # shape: {"prozesse": [{"id": ...}]}
     "note": "<why this case exists>"  # carried by every regression case
     "expect_updated_input": {...}     # "rewrite" cases only (2026-09-15):
                                       # key/value pairs the observed
@@ -122,10 +114,7 @@ EXCLUDED_STATEFUL = {
 }
 _NO_CASE_YET = "no corpus case yet; covered by its own --test only"
 UNCOVERED_DECLARED = {
-    "discovery-volume-reminder.py": _NO_CASE_YET,
     "dispatch-log.py": _NO_CASE_YET,
-    "report-enforcer.py": _NO_CASE_YET,
-    "report-reminder.py": _NO_CASE_YET,
 }
 # the shared module is not a hook
 NOT_A_HOOK = "_dispatch_common.py"
@@ -225,42 +214,14 @@ def run_case(case: dict, tmp: Path, index: int) -> tuple[str, str, str]:
         env["CLAUDE_DISPATCH_GUARDS_CONFIG"] = str(cfg)
     else:
         env["CLAUDE_DISPATCH_GUARDS_CONFIG"] = "/nonexistent"
-    # Same premise class as `cwd` below, found the hard way. The §6
-    # readiness register is an ENVIRONMENT premise the bench must pin,
-    # not inherit: brief-reminder renders the register's own rows into
-    # its advisory, so an unpinned run reads the OPERATOR's real
-    # ~/.claude/readiness.json and the bench's output moves with a file
-    # no case declares. What kept this invisible is that it does NOT
-    # disturb the match/mismatch counts — classification is type-only —
-    # so the bench stayed 61/61 green while exercising something it
-    # never declared. Measured 2026-08-20: one brief-reminder case's
-    # additionalContext carried three real register rows under the real
-    # HOME and the absence line under an empty one. Per-index path, so a
-    # future case can write its own register fixture there.
-    # A case's own `register` fixture (dg-43, 2026-10-07) replaces the
-    # absent-path pin with a real file, so a lane whose firing arm needs
-    # a readable register is reachable end to end through the process
-    # boundary, not only through the hook's --test.
-    if "register" in case:
-        reg = tmp / f"register-{index}.json"
-        reg.write_text(json.dumps(case["register"]), encoding="utf-8")
-        env["CLAUDE_DISPATCH_GUARDS_REGISTER"] = str(reg)
-    else:
-        env["CLAUDE_DISPATCH_GUARDS_REGISTER"] = str(
-            tmp / f"register-{index}-absent.json")
-
     if "raw" in case:
         stdin = case["raw"]
     else:
         payload = dict(case["payload"])
-        # A case's `cwd` is a PREMISE the bench must pin, not inherit. Two
-        # cases cite a repo-relative path (plugin/skills/.../forms.md) and
-        # carry `"cwd": "."`; a guard resolving that against the CALLER's
-        # directory reads the citation only when the caller happens to sit
-        # in this checkout. Measured 2026-08-18: green from the repo, 1
-        # mismatch (brief-reminder deny-instead-of-context) when the
-        # machine doctor ran it from its own repo — a red that indicts the
-        # corpus, not the guard, and reads as a guard regression.
+        # A relative `cwd` is a PREMISE the bench must pin, not inherit:
+        # resolved against the CALLER's directory it made a case green
+        # from this checkout and red from the machine doctor's
+        # (measured 2026-08-18).
         if not str(payload.get("cwd", "/")).startswith("/"):
             payload["cwd"] = str((REPO / payload["cwd"]).resolve())
         if "transcript_events" in case:
@@ -279,9 +240,9 @@ def run_case(case: dict, tmp: Path, index: int) -> tuple[str, str, str]:
               f"stderr={proc.stderr.strip()[:160]!r}")
     # The RAW stdout rides along as a third element, untruncated. `detail`
     # cuts at 160 chars for readable mismatch output, which makes it
-    # useless as an identity basis — the isolation selftest below compared
-    # `detail` first and stayed green under its own mutation, because the
-    # register rows sit past the cut. A truncated view read as the whole
+    # useless as an identity basis — an isolation selftest that compared
+    # `detail` stayed green under its own mutation, because the differing
+    # rows sat past the cut. A truncated view read as the whole
     # body is the same blindness this pin exists to remove.
     return observed, detail, proc.stdout
 
@@ -338,55 +299,29 @@ def _test() -> int:
     pins, and (2026-09-15) whether expect_updated_input can actually catch
     a wrong rewrite value.
 
-    Graduated from a throwaway probe, per this repo's rule that a manual
-    investigation is unfinished while the check that produced its finding
-    does not exist. The finding (2026-08-20): `run_case` pinned CONFIG,
-    FIRELOG and CLAIMS but not the §6 readiness register, so every
-    brief-reminder case read the OPERATOR's real ~/.claude/readiness.json
-    and the bench's rendered output moved with a file no case declares.
-
-    Why the existing bench could not catch it, which is the whole reason
-    this arm exists: classification is TYPE-only (`deny`/`context`/
-    `silent`), so a case's CONTENT can swing wildly while the counts stay
-    61/61 green. A check that passes while exercising something it never
-    declared is the quiet direction of the premise-drift class, and only
-    a content-identity assertion sees it.
-
-    The arm is a discriminating PAIR: the same case is run under two
-    different HOMEs, one carrying a register with a distinctive class id
-    and one with none. Identical output = the premise is pinned. Without
-    the pin the two differ, which is the red this was built against.
+    Isolation arm: every run pins CLAUDE_DISPATCH_GUARDS_CONFIG, so the
+    operator's real ~/.claude/dispatch-guards.json must never reach a
+    case. The same dispatch runs under two HOMEs, one whose site policy
+    denies its model. Without the pin the two outcomes differ. (Until
+    2026-12-14 the arm used the readiness register, which no hook reads
+    any more.)
     """
     import shutil
-    case = None
-    for c in load_corpus(DEFAULT_CORPUS, "brief-reminder.py"):
-        if c["expect"] == "context":
-            case = c
-            break
-    if case is None:                       # corpus shrank; say so, don't pass
-        print("replay-bench selftest: no brief-reminder 'context' case — "
-              "cannot verify isolation", file=sys.stderr)
-        return 2
+    case = {"hook": "agent-model-gate.py", "expect": "rewrite", "_line": 0,
+            "payload": {"tool_name": "Agent", "tool_input": {
+                "model": "opus", "description": "Fix the tests"}}}
     outs = []
     real_home = os.environ.get("HOME")
-    # ONE tmp dir across both arms, deliberately. The pinned register path
-    # is derived from tmp, and the absence line NAMES the resolved path —
-    # so a per-arm tmp dir makes the two outputs differ for a reason that
-    # belongs to the harness, not the artifact, and the arm goes red on a
-    # correctly pinned bench. Measured while building this: the setup was
-    # the instrument, exactly as the probe it replaces.
     try:
         with tempfile.TemporaryDirectory(prefix="rb-selftest-") as td:
             for populated in (True, False):
                 home = tempfile.mkdtemp(prefix="rb-home-")
                 if populated:
-                    os.makedirs(os.path.join(home, ".claude"), exist_ok=True)
-                    with open(os.path.join(home, ".claude", "readiness.json"),
+                    os.makedirs(os.path.join(home, ".claude"))
+                    with open(os.path.join(home, ".claude",
+                                           "dispatch-guards.json"),
                               "w", encoding="utf-8") as fh:
-                        json.dump({"prozesse": [{
-                            "id": "SELFTEST-SENTINEL-CLASS", "tier": "haiku",
-                            "status": "ready", "klasse": "isolation probe"}]},
-                            fh)
+                        json.dump({"deny_models": ["opus"]}, fh)
                 os.environ["HOME"] = home
                 outs.append(run_case(case, Path(td), 0))
                 shutil.rmtree(home, ignore_errors=True)
@@ -394,20 +329,10 @@ def _test() -> int:
         if real_home is not None:
             os.environ["HOME"] = real_home
     bad = 0
-    # Compare the RAW stdout (index 2), never `detail` (index 1): detail
-    # truncates at 160 chars and the register rows sit past the cut, so a
-    # detail-based comparison is green under the very defect this arm
-    # exists to catch — measured, not reasoned: the first version of this
-    # selftest passed its own mutate-the-pin-out proof.
-    if outs[0][2] != outs[1][2]:
+    if outs[0] != outs[1] or outs[0][0] != "rewrite":
         bad += 1
-        print("FAIL [register isolation]: the same case rendered differently "
-              "under two HOMEs — the bench is reading a register no case "
-              "declares", file=sys.stderr)
-    if "SELFTEST-SENTINEL-CLASS" in outs[0][2]:
-        bad += 1
-        print("FAIL [register isolation]: the planted sentinel class reached "
-              "the rendered output", file=sys.stderr)
+        print("FAIL [policy isolation]: the same case ran differently under "
+              f"two HOMEs: {outs[0][:2]} / {outs[1][:2]}", file=sys.stderr)
 
     # ── Rewrite-value assertion: a discriminating PAIR (2026-09-15, dg-45
     # judgment-desk ruling on the guard-rewrite arc's item-1 critique pass).
@@ -475,44 +400,6 @@ def _test() -> int:
             print(f"FAIL [warn classify, {_label}]: expected {_want!r}, "
                   f"got {_got!r}", file=sys.stderr)
 
-    # ── Register fixture reaches the hook (2026-10-07, dg-43): the same
-    # brief with and without a `register` key must observe DIFFERENT
-    # kinds — warn with a register certifying the class it cites,
-    # context (could-not-verify silence on the pin lane) without one.
-    _reg_base = {"hook": "brief-reminder.py", "_line": 0,
-                 "payload": {"tool_name": "Agent", "tool_input": {
-                     "name": "sonnet-x", "prompt": (
-                         "REGISTERED-CLASS dispatch: selftest-fixture-class."
-                         "\nGrounding basis: read src/spec.md first.\n"
-                         "Write boundaries: you own src/foo.py; commits by "
-                         "pathspec, never -A.\nCommit plan: one commit by "
-                         "pathspec.\nClosing report (mandatory; the "
-                         "project's own report form if it defines one, else "
-                         "the \u00a72 form here \u2014 never both; "
-                         "\"none\" is a valid slot answer, silence is "
-                         "not): (a) items completed w/ evidence, (b) checks "
-                         "RUN w/ real output, (c) gaps surfaced, (d) "
-                         "deviations w/ reason, (e) candidate lessons, (f) "
-                         "files touched + commit hashes (unpushed), (g) "
-                         "what was NOT verified, (h) sources actually "
-                         "read.\nA missing decision, file, or value is "
-                         "surfaced as a gap, never bridged with a guess.\n"
-                         "Report channel: SendMessage to the dispatcher "
-                         "\u2014 your final text reaches no one.")}}}
-    _reg_with = {**_reg_base, "expect": "warn", "register": {"prozesse": [
-        {"id": "selftest-fixture-class", "tier": "sonnet",
-         "status": "ready", "klasse": "selftest"}]}}
-    _reg_without = {**_reg_base, "expect": "context"}
-    with tempfile.TemporaryDirectory(prefix="rb-selftest-reg-") as td3:
-        _o_with = run_case(_reg_with, Path(td3), 0)[0]
-        _o_without = run_case(_reg_without, Path(td3), 1)[0]
-    if (_o_with, _o_without) != ("warn", "context"):
-        bad += 1
-        print(f"FAIL [register fixture]: with-register observed "
-              f"{_o_with!r} (want 'warn'), without {_o_without!r} (want "
-              "'context') - the fixture does not reach the hook",
-              file=sys.stderr)
-
     # ── Coverage verification (dg-26): the declared dicts are checked
     # against the real directory and corpus. Baseline first (unmodified
     # dicts must be CLEAN, else every red below proves nothing), then
@@ -561,8 +448,8 @@ def _test() -> int:
                 _restore, "no-such-hook.py", "no such hook file")
     bad += _arm("member with cases",
                 lambda: UNCOVERED_DECLARED.update(
-                    {"brief-reminder.py": "x"}),
-                _restore, "brief-reminder.py", "has corpus cases")
+                    {"agent-model-gate.py": "x"}),
+                _restore, "agent-model-gate.py", "has corpus cases")
     bad += _arm("in both dicts",
                 lambda: UNCOVERED_DECLARED.update(
                     {"writer-claims-gate.py": "x"}),
@@ -606,8 +493,7 @@ def _test() -> int:
               file=sys.stderr)
 
     print("replay-bench selftest: isolation pinned, rewrite-value "
-          "discriminates, warn classified, register fixture reaches the "
-          "hook, coverage dicts verified" if not bad
+          "discriminates, warn classified, coverage dicts verified" if not bad
           else f"replay-bench selftest: {bad} FAILED")
     return 1 if bad else 0
 

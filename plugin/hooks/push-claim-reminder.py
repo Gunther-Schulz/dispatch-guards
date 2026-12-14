@@ -28,8 +28,8 @@ ours?"):
 
 Whose commit is it: the trailer's last path segment against the
 session's own ids, which are the `remote_session_change` records of
-the payload's transcript (a resumed session has several), the
-CLAUDE_CODE_BRIDGE_SESSION_ID variable, and the payload's session_id.
+the payload's transcript (a resumed session has several) and the
+payload's session_id.
 As of 2026-12-14. A commit with no trailer is NAMED, never assumed to
 be ours: subagents write the trailer unreliably.
 
@@ -70,7 +70,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from _dispatch_common import (deny, fire_log, is_subagent,  # noqa: E402
-                              policy)
+                              policy, remote_session_ids)
 
 _SOURCE = "dispatch-guards/push-claim-reminder"
 _GIT_TIMEOUT = 5.0
@@ -294,23 +294,7 @@ def is_exempt(directory: str) -> bool:
 
 def own_ids(payload: dict) -> set:
     """Every id this session may have written into a trailer."""
-    ids = {payload.get("session_id"),
-           os.environ.get("CLAUDE_CODE_BRIDGE_SESSION_ID")}
-    try:
-        with open(payload.get("transcript_path") or "", "rb") as f:
-            for line in f:
-                if b'"remote_session_change"' not in line:
-                    continue
-                try:
-                    a = json.loads(line).get("attachment")
-                except ValueError:
-                    continue
-                if isinstance(a, dict) and \
-                        a.get("type") == "remote_session_change":
-                    ids.add(str(a.get("url") or "").rstrip("/")
-                            .rsplit("/", 1)[-1])
-    except OSError:
-        pass
+    ids = {payload.get("session_id"), *remote_session_ids(payload)}
     return {i for i in ids if i}
 
 

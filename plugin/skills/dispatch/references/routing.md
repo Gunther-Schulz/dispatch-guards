@@ -47,8 +47,8 @@ The evidence:
   bought as insurance against one's own brief defects is the
   recorded waste shape; that spend belongs in brief quality.
 - **Discovery shows no tier sensitivity.** Lookups, sweeps,
-  enumeration, extraction — cheapest daily tier, always; the §3b
-  enumeration form (references/forms.md) is what makes the cheap
+  enumeration, extraction — cheapest daily tier, always; the
+  enumeration form (`forms.md`) is what makes the cheap
   tier unable to silently under-report.
 - **Same-tier review catches slips, not judgment errors.** Verdicts
   (grading, confirm/refute, synthesis) flip only under a smarter or
@@ -56,7 +56,7 @@ The evidence:
   fresh context removes self-blindness, not the judgment ceiling;
   mechanical checks turn judgment calls into pass/fail lookups.
   Verdict stages route to tier ≥ producer, capped at the site's
-  review-tier default (SKILL.md §4 carries the full rule).
+  review-tier default (SKILL.md, "When it comes back").
 - **Under-bar output redone one tier up is the cheap correction;
   iterating at the failing tier is not.** Judge the output, never
   the price tag — and never pre-emptively up-tier on price fear:
@@ -182,12 +182,11 @@ portable half above.
 ### Haiku — the register's certification basis
 
 No gate denies haiku and none asks — the register, not a veto, is
-what places it. Certified as of 2026-08-10: fixed-schema
-enumeration, on a paired haiku-vs-sonnet probe over identical §3b
-briefs with criteria committed before any arm output, tied at full
-marks for a third of the sonnet price. Outside a certified class
-haiku is not the default — a misroute there is prose-governed, not
-blocked.
+what places it. Certified as of 2026-08-10: fixed-schema enumeration,
+on a paired haiku-vs-sonnet probe over identical enumeration briefs
+with criteria committed before any arm output, tied at full marks for
+a third of the sonnet price. Outside a certified class haiku is not
+the default — a misroute there is prose-governed, not blocked.
 
 ### Veto-gates — conduct at the dialog
 
@@ -195,8 +194,6 @@ The plugin's veto-gates pause fable dispatches, Workflow launches,
 and config writes for a one-click operator veto; subagent pushes
 are denied outright — the dispatcher pushes after verification. A
 gate receives a decision already made and stated; deferring the
-decision to the dialog is the failure. The decision-complete bar,
-the gaps-surfaced-beat-gaps-filled rule, and the conventions that
-keep the veto cheap (the model rides the NAME, fan-outs state
-count × tier, the chosen model named in the turn's final message)
-are canonical in SKILL.md §1.
+decision to the dialog is the failure. What
+keeps the veto cheap (the model in the NAME, count and tier stated
+before a fan-out) is in SKILL.md, "The brief".

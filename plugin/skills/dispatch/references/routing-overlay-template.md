@@ -59,7 +59,7 @@ reading is yours to do once, by eye, after you paste._
 
 - **Register basis:** `UNSET` — if `~/.claude/readiness.json`
   names any certified classes for a cheaper-than-default tier
-  (dispatch skill §6), the evidence behind each certification
+  (`tier-readiness.md`), the evidence behind each certification
   (what was measured, against what criterion) belongs here or
   pointed to from here — the register itself carries only the
   verdict, not the basis.

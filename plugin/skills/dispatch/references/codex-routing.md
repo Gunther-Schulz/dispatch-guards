@@ -1,4 +1,4 @@
-# §7 Codex routing (only when Codex CLI is installed)
+# Codex routing (only when Codex CLI is installed)
 
 Reference of the `dispatch` skill (operational corpus — see
 SKILL.md's governance header). Applies only when

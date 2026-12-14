@@ -141,7 +141,7 @@ def deny_text() -> str:
         "session. Load it first — Skill tool: "
         "Skill(skill=\"dispatch-guards:dispatch\") (or Read "
         f"{_skill_md_path()}) — then retry the dispatch. The skill "
-        "carries the brief and report discipline (§§1-2) this "
+        "carries the brief and report discipline this "
         "dispatch is checked against; one load covers the session."
     )
 

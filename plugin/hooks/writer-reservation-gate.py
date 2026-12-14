@@ -644,7 +644,7 @@ if __name__ == "__main__":
             assert g("status", "--porcelain").stdout.strip() == "M f.py"
 
             # a subagent of the same session is a DIFFERENT writer: its
-            # uncommitted work is exactly what the §4 mirror duty names
+            # uncommitted work is exactly what a live writer's claim names
             assert verdict({**MINE, "agent_id": "a1"}, now=now)[0] == "fire"
             # …and that subagent's own commit of its own claim is silent
             json.dump({"session_id": "s-mine", "agent_id": "a1",
