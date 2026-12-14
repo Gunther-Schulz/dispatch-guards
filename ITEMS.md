@@ -3,15 +3,6 @@ baseline: 39
 added: 26
 compacted: 0
 
-## dg-5
-grade: PARKED
-requirement: PARKED 2026-08-27 (wave-4 peer desk, lane A2 gap 3) — §1's `## Background` slot now states two overlapping demands in adjacent lines — record: BACKLOG.md:122
-goal: UNKNOWN
-write-set: UNKNOWN
-done-criterion: UNKNOWN
-evidence: BACKLOG.md:122-136
-blocked-by: dg-47
-
 ## dg-7
 grade: PARKED
 requirement: PARKED 2026-08-26 — depth-2 dispatch: a desk-tier middle agent that fans out, under the same hook-controlled robustness and operator transparency as depth 1 (operator decision: worth trying; robust or not at all) — record: BACKLOG.md:191

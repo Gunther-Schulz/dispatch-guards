@@ -555,6 +555,16 @@ closed-met: none
 closed-decided: none
 closed-ref: afe2e711bfff2dcb26a135a68c16c794d585fcce
 
+## dg-5
+grade: DROPPED
+requirement: PARKED 2026-08-27 (wave-4 peer desk, lane A2 gap 3) — §1's `## Background` slot now states two overlapping demands in adjacent lines — record: BACKLOG.md:122
+goal: UNKNOWN
+write-set: UNKNOWN
+done-criterion: UNKNOWN
+evidence: BACKLOG.md:122-136
+blocked-by: NONE
+blocker-moot: dg-47 (the blocker closed before this item did)
+
 ## Archive (pre-migration)
 
 
