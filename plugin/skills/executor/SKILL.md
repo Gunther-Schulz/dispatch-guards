@@ -1,6 +1,6 @@
 ---
 name: executor
-description: Conduct-of-execution discipline for a session running briefed or devbook work — grounding literalism, verify with the check's own output, gaps surface never bridge, escalation returns the question, the box, the report. Use when executing a dispatch brief or a repo devbook/runbook procedure, when reporting on executed work, or when writing or grading a repo devbook against the devbook form. Counterpart of the dispatch skill (the sending side). Not for deciding what to build or whether to dispatch — the brief carries the first, the site's always-loaded rule corpus the second.
+description: Conduct for a session running a devbook, runbook or certified procedure, where a step that does not fit must stop the work instead of being worked around — grounding literalism, verify with the check's own output, gaps surface never bridge, escalation returns the question, the box, the report. Use when executing a repo devbook or runbook procedure, when a brief says to load it, or when writing or grading a devbook against the devbook form. Not for an ordinary dispatch brief with a goal: the standing agent rules cover that. Counterpart of the dispatch skill (the sending side).
 ---
 
 # Executor discipline — conduct, under-report principle, devbook form
@@ -10,11 +10,13 @@ dispatcher, which is why §1 runs as numbered directives and §2
 demands visible artifacts rather than principles alone. Maintenance
 and evolution: the closing section._
 
-Load when executing work someone else designed: a dispatch brief, a
-repo devbook or runbook procedure, a certified recurring procedure
-(dispatch skill, `tier-readiness.md`). Briefs to tiers below the
-dispatching session name this load FIRST in their grounding basis.
-Also load when WRITING or GRADING a devbook — §3 defines the form.
+Load when executing a procedure someone else designed: a repo devbook
+or runbook, or a certified recurring procedure (dispatch skill,
+`tier-readiness.md`), or when a brief names this load. An ordinary
+brief with a goal does without it: its standing rules cover report,
+gaps and commits, and there a step that does not fit may be reached
+another way inside the boundary. Also load when WRITING or GRADING a
+devbook — §3 defines the form.
 
 This skill is the receiving-side counterpart of the sibling
 `dispatch` skill: that one disciplines how work is handed over, this

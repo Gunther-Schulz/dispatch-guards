@@ -11,7 +11,7 @@ the final bullet, when weighing whether a fresh-context review is
 worth its spend. This file
 carries the portable evidence; it deliberately names tier ROLES,
 not models. A site's own corpus overlays it with the concrete
-lineup — a ranked model table, pool and cost bindings, and standing
+lineup, pool and cost bindings, and standing
 operator decisions (which model is the review default, which tiers
 are exceptions or denied). On any conflict the site overlay wins:
 it encodes decisions this file cannot know.
@@ -106,7 +106,7 @@ The evidence:
   instructed "double-check yourself" prose everywhere (source: the
   site corpus's fresh-context verification rule, Insurance).
 
-Site-overlay slots — the ranked model table with its staleness stamp,
+Site-overlay slots — the lineup with its staleness stamp,
 which model each role names, pool/cost bindings, standing exceptions
 — are filled by the `## Site overlay` section below (relocated from
 the site corpus 2026-09-10 on the corpus-relocation ablation's
@@ -128,10 +128,13 @@ brief-covered execution and discovery; site roles: cheapest daily
 tier = sonnet, review tier = opus, top tier = fable) and points
 here for everything below.
 
-### Cost model, rankings, lineup
+### Cost model and lineup
 
-Glossary: **intelligence** = how hard a problem the model handles
-unsupervised. **taste** = code quality, API design, UI/UX, copy.
+Lineup as of 2026-12-14: Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5.
+The roles are in the site corpus (daily sonnet, review opus, top
+fable). There are no scores: the old ones rated models no longer in
+use, and nobody has rated these.
+
 **cost** = what the operator actually pays (Claude sub; no
 Codex/OpenAI currently): per-token price rises sonnet → opus →
 fable, but fable draws a separately capped pool (as of 2026-07-27:
@@ -139,30 +142,8 @@ fable, but fable draws a separately capped pool (as of 2026-07-27:
 — so cross-tier token comparisons are the wrong currency: a
 dispatch spending a multiple of the inline token volume still
 relieves the capped pool, and on a fable session fable-tokens-spent
-is the routing cost.
-Rankings 1–10, higher = better on every column.
-Lineup as of 2026-09-10: the set now names Fable 5.1
-(`claude-fable-5-1`) while live sessions still run
-`claude-fable-5` — the row below prices the fable TIER and both
-ids resolve to it, so this is a set that GAINED a member, never a
-rename. Rankings as of 2026-07-18; opus row's
-bar-clearance corroborated in operation (as of 2026-08-06);
-re-check when
-the model set or the payment model (sub → API) changes. The
-sonnet–opus gap carries a measured domain split (2026-08-08;
-paired probes, pre-registered criteria, arms not blind, n=1 per
-shape): brief-covered execution tied across the gap while the
-fresh-context verdict opened it (≥2, the blocking finding
-opus-side only) — the intelligence number prices unsupervised
-judgment, not briefed execution; the site corpus's sonnet
-execution default and the opus verdict default below are its
-operational rendering.
-
-| model     | intelligence | taste |
-|-----------|--------------|-------|
-| fable-5   | 9            | 9     |
-| opus-5    | 7            | 8     |
-| sonnet-5  | 5            | 7     |
+is the routing cost. Re-check when the model set or the payment
+model (sub → API) changes.
 
 ### Fable dispatches — the reviewer default
 

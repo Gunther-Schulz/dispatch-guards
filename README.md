@@ -11,12 +11,12 @@ not — this plugin carries both sides.
   integrating; references for the model choice, the roadmap and
   enumeration forms, tier-readiness and Codex. The
   `dispatch-skill-gate` hook demands it before any dispatch.
-- **`executor`** — the receiving side: conduct of execution for a
-  session running a brief or a repo devbook (§1 — grounding
-  literalism, "done" is the check's own output, gaps surface never
-  bridge, escalation returns the question), the under-report
-  principle (§2), and the devbook form (§3) with its mechanical
-  checker (`plugin/skills/executor/scripts/check_devbook_form.py`).
+- **`executor`** — the receiving side for devbooks, runbooks and
+  certified procedures, where a step that does not fit must stop the
+  work: conduct of execution (§1), the under-report principle (§2),
+  and the devbook form (§3) with its mechanical checker
+  (`plugin/skills/executor/scripts/check_devbook_form.py`).
+  Ordinary briefs do without it.
 - **`worktree`** — portable git-worktree and git-hook mechanics for
   isolating agents and wiring hooks safely.
 
@@ -193,29 +193,19 @@ Rather than describe the missing layer abstractly, here is the
 author's actual one, so the machinery is legible from a working
 instance. Copy it and then correct it; do not adopt it unchanged.
 **The numbers date fast** — they describe one model lineup on one
-payment model, and the day either moves this table is wrong while
+payment model, and the day either moves it is wrong while
 still reading as authoritative. That is the whole reason it is not a
 shipped default.
 
-The idea of scoring the tiers in a table like this comes from Theo
-(<https://t3.gg>); the axes, the numbers, and the use made of them
-here are this repo's own.
-
-Routing table, 1–10, higher is better. Lineup as of 2026-07-31;
-rankings as of 2026-07-18, unchanged pending operation evidence.
-
-| model    | intelligence | taste |
-|----------|--------------|-------|
-| fable-5  | 9            | 9     |
-| opus-5   | 7            | 8     |
-| sonnet-5 | 5            | 7     |
-
-*intelligence* = how hard a problem the tier handles unsupervised.
-*taste* = code quality, API design, UI/UX, copy. **Cost is
-deliberately not a column**: on a subscription the top tier may draw
-from a separately capped pool, so cross-tier token comparisons are
-the wrong currency — price your tiers by whichever budget runs out
-first for you.
+The author scored the tiers 1 to 10 on how hard a problem each
+handles unsupervised and on output quality where craft matters, an
+idea from Theo (<https://t3.gg>). Those numbers were removed on
+2026-12-14, because they rated models no longer in use, which is the
+point about dating. What is left is the roles: the cheapest tier in
+daily use for work a brief covers, a middle one as reviewer, the top
+one for judgment. **Price your tiers by whichever budget runs out
+first for you**: on a subscription the top tier may draw from a
+separately capped pool, so comparing tokens across tiers misleads.
 
 The rules the skills cite by name, in the shortest form that still
 works. Your corpus can word them however it likes:

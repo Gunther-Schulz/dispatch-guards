@@ -45,9 +45,11 @@ brief. Otherwise write "unverified", since the agent bends its work
 to fit what the brief asserts. This holds most for expected results
 and for anything taken from a backlog entry or an earlier report.
 
-Agents below your own tier also get the line "load the
-`dispatch-guards:executor` skill first" and any house conventions the
-code does not show.
+Agents below your own tier also get any house conventions the code
+does not show. For a devbook or runbook procedure, where stopping at
+a step that does not fit is what you want, add the line "load the
+`dispatch-guards:executor` skill first". Ordinary work goes without
+it: there the goal counts, not the step.
 
 Three kinds of dispatch need less:
 
