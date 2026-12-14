@@ -508,6 +508,23 @@ closed-met: none
 closed-decided: none
 closed-ref: afe2e711bfff2dcb26a135a68c16c794d585fcce, 30a6b16dd386b1565284dfcb1f37855491f850e1
 
+## dg-33
+grade: DONE
+requirement: `push-claim-reminder`'s REMINDER lane matches the raw command while the DENY lane strips heredoc bodies, so any commit whose MESSAGE mentions pushing draws a push advisory — record: dotfiles BACKLOG.md:2256-2293 (frozen legacy carrier, blob c95b4af2)
+goal: general-maintenance
+write-set: plugin/hooks/push-claim-reminder.py
+done-criterion: Both lanes read the same stripped command; the red is demonstrated over a stated green baseline; every existing `--test` case stays green; released and pinned, since a hook change reaches running sessions only through a release.
+evidence: RELOCATED from dotfiles df-61 under df-167 (operator decision 2026-09-12, relayed through judgment desk dotfiles-85 from drain desk dotfiles-49; authorization chain is relayed-under-standing-delegation, NOT stated first-hand at this desk). Premise RE-ASKED at this artifact 2026-09-12 and CONFIRMED LIVE: deny lane calls is_fused_push(strip_heredoc_bodies(cmd)) at push-claim-reminder.py:177, while the reminder lane's check() calls is_push_command(cmd) on the raw command — no strip. Original body: dotfiles BACKLOG.md:2256-2293.
+blocked-by: NONE
+blocker-exercise: 2026-10-07 live 1 | accept arm: the same test over the installed 0.11.26 directory exits 0 (run 2026-10-07); refuse arm: the predicate as written exits 1 today, 0.11.27 not being installed
+amend-reason: 2026-10-07 the build landed; the entry now records its commit, which the earlier park left only in the commit history
+amended-evidence: 2026-10-07 BUILT 2026-10-07 at 4c6adcab1e2e. MEASURED by the desk at the artifact: check() reads is_push_command(strip_heredoc_bodies(cmd)); bench 67 of 67, all hook bite-tests exit 0. RELAYED from lane sonnet-dg44-43-33 (report booked): red-first against the unmodified hook, the new bite asserted and corpus line 66 read expected silent, observed context. RECALLED from the earlier slot: relocated from dotfiles df-61, premise confirmed live 2026-09-12 at push-claim-reminder.py:177.
+blocker-moot: evidence test -d $HOME/.claude/plugins/cache/dispatch-guards-marketplace/dispatch-guards/0.11.27  # built and verified; waits only on the 0.11.27 release reaching the installed plugin (operator act). A release that skips 0.11.27 needs this path edited (the predicate exited 0 at this close: the evidence arrived)
+closed-reason: 2026-12-14 built 4c6adca; the lane itself is gone since 30a6b16
+closed-met: none
+closed-decided: none
+closed-ref: 30a6b16dd386b1565284dfcb1f37855491f850e1
+
 ## Archive (pre-migration)
 
 
