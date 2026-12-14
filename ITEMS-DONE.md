@@ -480,6 +480,20 @@ closed-met: dg-10, dg-1, dg-26, dg-18
 closed-decided: none
 closed-ref: 63510ab04e60407e949337aee6974e16d00eb25c
 
+## dg-47
+grade: DONE
+requirement: the dispatch SKILL.md is ~17k tokens (68500 bytes measured 2026-09-15) and is re-billed into the prefix of every session that loads it; a skill-craft Pareto pass to cut it. Operational corpus, so governed by CLAUDE-maintenance: a structural restructure lands first, then takes a fresh-context vet before push. Record: docs/directives/2026-09-15-guard-rewrite-arc.md item 3
+goal: general-maintenance
+write-set: plugin/skills/dispatch/SKILL.md
+done-criterion: SKILL.md materially smaller with no rule lost — established by a section-level audit of what left, not by byte count alone; fresh-context vet passed before push
+evidence: 68500 bytes measured 2026-09-15 (directive item 3); the re-billed-prefix cost is the operator corpus's session-depth rule
+blocked-by: NONE
+blocker-moot: a corpus-maintenance session with its own operator GO
+closed-reason: 2026-12-14 cut to 1,852 words; fresh-context vet settled before push
+closed-met: none
+closed-decided: none
+closed-ref: afe2e711bfff2dcb26a135a68c16c794d585fcce, 30a6b16dd386b1565284dfcb1f37855491f850e1
+
 ## Archive (pre-migration)
 
 

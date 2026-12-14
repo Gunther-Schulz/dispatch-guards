@@ -268,15 +268,6 @@ blocked-by: NONE
 amend-reason: 2026-10-07 the slot named hooks/, a path under no tracked directory; the guards live under plugin/hooks/
 amended-write-set: 2026-10-07 plugin/hooks/,plugin/skills/dispatch/SKILL.md
 
-## dg-47
-grade: PARKED
-requirement: the dispatch SKILL.md is ~17k tokens (68500 bytes measured 2026-09-15) and is re-billed into the prefix of every session that loads it; a skill-craft Pareto pass to cut it. Operational corpus, so governed by CLAUDE-maintenance: a structural restructure lands first, then takes a fresh-context vet before push. Record: docs/directives/2026-09-15-guard-rewrite-arc.md item 3
-goal: general-maintenance
-write-set: plugin/skills/dispatch/SKILL.md
-done-criterion: SKILL.md materially smaller with no rule lost — established by a section-level audit of what left, not by byte count alone; fresh-context vet passed before push
-evidence: 68500 bytes measured 2026-09-15 (directive item 3); the re-billed-prefix cost is the operator corpus's session-depth rule
-blocked-by: decision a corpus-maintenance session with its own operator GO
-
 ## dg-48
 grade: PARKED
 requirement: deny() does not consult guard_modes, so brief-reminder's other three deny lanes (deny_text, tail_mode_mismatch, missing_sections) and push-claim-reminder's cannot be demoted by a site AT ALL. The hook's own main() comment states this and the Wave 0 probe confirmed it live (modes set to off did not stop the lane). This arc makes only missing_tail mode-aware, by ruling; whether deny() should consult the modes globally is open. Record: Wave 0 probe record finding 2 plus judgment-desk ruling 1 scope line, 2026-09-15
