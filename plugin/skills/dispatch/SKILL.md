@@ -86,6 +86,8 @@ agents, say how many and on which model before you start them.
 - Give parallel agents their own scratch file names. They share the
   scratch directory and pick the same obvious names.
 - Review the integrated result once, not each agent's part.
+- More than one wave, or more than two write lanes at once: plan
+  it in the wave-plan form (`references/forms.md`) first.
 
 ## Shared working copy
 
@@ -126,11 +128,15 @@ foreign changes to its files.
 
 ## Worktrees
 
-Use one when agents must edit overlapping files at the same time, or
-when a reader needs a frozen state. Separate files in one copy are
-the cheaper default. A worktree is the wrong tool when the work
-reaches outside its repo (a sibling checkout, an installed copy),
-because the tests then silently run against the wrong side.
+Give each write lane its own worktree whenever more than one writer
+commits in the repo during the lane's life: another session, another
+agent, or the operator. Disjoint files do not change this. The
+index, the branch tip and the shared carriers (ledger, backlog) are
+shared anyway. A single lane in a copy nobody else writes needs
+none. A reader needs one only for a frozen state. A worktree is the
+wrong tool when the work reaches outside its repo (a sibling
+checkout, an installed copy), because the tests then silently run
+against the wrong side.
 
 Load the `worktree` skill before the first `git worktree add`: remote
 settings are shared with the main clone, and an improvised push block
@@ -187,7 +193,8 @@ resumed.
 Nothing comes back by itself. Name in the handoff where reports go
 (`REPORT-CHANNEL: SendMessage <name>`), how often, and whether the
 run is meant to build or to discover. A build run closes at least as
-many items as it opens.
+many items as it opens. Plan it as waves in the wave-plan form
+(`references/forms.md`), written before wave 1.
 
 ## Recurring procedures
 

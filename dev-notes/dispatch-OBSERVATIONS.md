@@ -25,6 +25,78 @@ whose pass is about exactly that. Found by the fresh-context
 round, by no check.
 
 
+### ANGEWANDT 2026-12-19 (Lane `opus-dg-wave-plan`)
+### — 2026-12-19 — CLASS: parallel write lanes default to the shared working copy; the worktree stays opt-in (n=1)
+
+Applied by lane `opus-dg-wave-plan`, in the commit that moves this
+entry (`git log -1 -- dev-notes/dispatch-OBSERVATIONS.md` at that
+point): the text fix stands in `plugin/skills/dispatch/SKILL.md`,
+Worktrees, first paragraph, de-particularized on landing. STILL
+OPEN, the guard half: the dispatch-time `Working copy:` worktree
+check and the writer-reservation-gate WARN-to-DENY promotion, as
+worded in the Pre-formulated fix slot below. Its live home is
+ITEMS.md dg-40 (the lane-isolation discriminator and the
+reservation-gate tally); new lanes ship default-warn (CLAUDE.md,
+Discipline). Entry body below, unchanged.
+
+
+**Incident + basis.** A private product repo, 2026-12-18/19 (UI desk session 015X9PAFSE driving a dev desk):
+two peer desks and up to three sonnet lanes wrote in ONE checkout for two days. The writer-reservation gate fired
+its staging WARN on most desk commits ("this lane would DENY"); the push-claim reminder blocked the desk's push
+twice because a peer desk's unchecked commits sat under it; the desk had to commit by explicit path and leave its
+commits to ride the peer's next push. Nothing was lost — every commit was path-scoped and checked — but the
+friction was constant and every commit cost a foreign-hunk check. The skill text already says "Use one when agents
+must edit overlapping files at the same time" (Worktrees); the lanes here had disjoint files, so the text did not
+trigger, yet the SHARED INDEX, BACKLOG and LEDGER appends and the push seam were shared all the same.
+
+**Class.** The worktree trigger keys on overlapping FILES; the real shared state in a multi-lane wave is the
+copy itself (index, branch tip, the append-only carriers every lane writes). A default that depends on the
+dispatcher noticing overlap fails silently when the overlap is in the carriers.
+
+**Pre-formulated fix.** SKILL.md, Worktrees, first sentence becomes: "Use one per write lane whenever more than
+one writer will commit in the repo during the lane's life — another desk, another lane, or the operator — even when
+the lanes' files are disjoint: the index, the branch tip and the shared carriers (ledger, backlog) are shared
+anyway. A single lane in a copy nobody else writes needs none." Candidate guard: dispatch-skill-gate (or a sibling)
+asks for `Working copy:` to name a worktree when the writer-reservation lock of the target copy is held by another
+writer at dispatch time; promote writer-reservation-gate from staging WARN to DENY only after that path exists.
+
+**Consumer + drain seam.** Next dispatch-guards maintenance round; SKILL.md Worktrees section and the
+writer-reservation-gate staging decision.
+
+
+### ANGEWANDT 2026-12-19 (Lane `opus-dg-wave-plan`)
+### — 2026-12-19 — CLASS: a multi-wave arc runs without a written wave plan or a timer beside the idle subscription (n=1)
+
+Applied by lane `opus-dg-wave-plan`, same commit: the wave-plan form
+stands in `plugin/skills/dispatch/references/forms.md` ("The wave
+plan"), the pointer in SKILL.md "Handing a whole run to another
+session". Departure: the horizon line gives every lane a timer and
+the idle subscription only to a lane that is another session, since
+an in-process agent has none. No guard half. Entry body below,
+unchanged.
+
+
+**Incident + basis.** Same arc as above. The driving desk sequenced lanes by messages ("#40 and #31 in parallel,
+#36 after"); no wave plan existed as a file, so the order, the lane count, the subscription-bound AI runs and the
+migration serialisation lived only in chat. Waits were armed with `notify_when_idle` only; insurance.md says the
+subscription "never replaces the timer". Twice the peer desk went idle with work unpushed and the desk noticed only
+because the operator asked "nothing is building now, why not?". The arc also booked ~23 items against ~8 closures
+(the backlog doctrine's "a build run closes at least as many items as it opens" broken), and nothing tripped.
+
+**Class.** The delegation form (routing.md heavy arc) has no artifact for the WAVE PLAN, so its constraints —
+lanes ≤ what one desk can review (≈3–4), one worktree per write lane, AI runs on a metered subscription serial,
+schema migrations serial, closure ratio per wave — are re-derived in chat each time and the timer is forgotten.
+
+**Pre-formulated fix.** references/forms.md gains a "Wave plan" form, written to the repo's carrier before wave 1:
+per wave the lanes (model, write boundary, worktree), the serial resources (metered AI runs, migrations), the
+expected closures vs openings, and the horizon per lane (timer AND idle subscription). SKILL.md "Handing a whole
+run to another session" points to it: "A build run is planned as waves in that form; a wave whose closures do not
+exceed its openings owes a retirement pass before the next."
+
+**Consumer + drain seam.** Next dispatch-guards maintenance round; references/forms.md and SKILL.md's hand-off
+section.
+
+
 ### ANGEWANDT 2026-08-27 (Lane `opus-a-skill-amendments`, wave 4)
 ### — a dispatcher GRANT issued on the executor's LABEL
 
@@ -6525,50 +6597,3 @@ form.
 **Consumer + drain seam.** SKILL.md §1, the push-set bullet (add the
 hash form as the live-lane case); push-claim-reminder's hook docstring at
 its next edit.
-
-## 2026-12-19 — CLASS: parallel write lanes default to the shared working copy; the worktree stays opt-in (n=1)
-
-**Incident + basis.** A private product repo, 2026-12-18/19 (UI desk session 015X9PAFSE driving a dev desk):
-two peer desks and up to three sonnet lanes wrote in ONE checkout for two days. The writer-reservation gate fired
-its staging WARN on most desk commits ("this lane would DENY"); the push-claim reminder blocked the desk's push
-twice because a peer desk's unchecked commits sat under it; the desk had to commit by explicit path and leave its
-commits to ride the peer's next push. Nothing was lost — every commit was path-scoped and checked — but the
-friction was constant and every commit cost a foreign-hunk check. The skill text already says "Use one when agents
-must edit overlapping files at the same time" (Worktrees); the lanes here had disjoint files, so the text did not
-trigger, yet the SHARED INDEX, BACKLOG and LEDGER appends and the push seam were shared all the same.
-
-**Class.** The worktree trigger keys on overlapping FILES; the real shared state in a multi-lane wave is the
-copy itself (index, branch tip, the append-only carriers every lane writes). A default that depends on the
-dispatcher noticing overlap fails silently when the overlap is in the carriers.
-
-**Pre-formulated fix.** SKILL.md, Worktrees, first sentence becomes: "Use one per write lane whenever more than
-one writer will commit in the repo during the lane's life — another desk, another lane, or the operator — even when
-the lanes' files are disjoint: the index, the branch tip and the shared carriers (ledger, backlog) are shared
-anyway. A single lane in a copy nobody else writes needs none." Candidate guard: dispatch-skill-gate (or a sibling)
-asks for `Working copy:` to name a worktree when the writer-reservation lock of the target copy is held by another
-writer at dispatch time; promote writer-reservation-gate from staging WARN to DENY only after that path exists.
-
-**Consumer + drain seam.** Next dispatch-guards maintenance round; SKILL.md Worktrees section and the
-writer-reservation-gate staging decision.
-
-## 2026-12-19 — CLASS: a multi-wave arc runs without a written wave plan or a timer beside the idle subscription (n=1)
-
-**Incident + basis.** Same arc as above. The driving desk sequenced lanes by messages ("#40 and #31 in parallel,
-#36 after"); no wave plan existed as a file, so the order, the lane count, the subscription-bound AI runs and the
-migration serialisation lived only in chat. Waits were armed with `notify_when_idle` only; insurance.md says the
-subscription "never replaces the timer". Twice the peer desk went idle with work unpushed and the desk noticed only
-because the operator asked "nothing is building now, why not?". The arc also booked ~23 items against ~8 closures
-(the backlog doctrine's "a build run closes at least as many items as it opens" broken), and nothing tripped.
-
-**Class.** The delegation form (routing.md heavy arc) has no artifact for the WAVE PLAN, so its constraints —
-lanes ≤ what one desk can review (≈3–4), one worktree per write lane, AI runs on a metered subscription serial,
-schema migrations serial, closure ratio per wave — are re-derived in chat each time and the timer is forgotten.
-
-**Pre-formulated fix.** references/forms.md gains a "Wave plan" form, written to the repo's carrier before wave 1:
-per wave the lanes (model, write boundary, worktree), the serial resources (metered AI runs, migrations), the
-expected closures vs openings, and the horizon per lane (timer AND idle subscription). SKILL.md "Handing a whole
-run to another session" points to it: "A build run is planned as waves in that form; a wave whose closures do not
-exceed its openings owes a retirement pass before the next."
-
-**Consumer + drain seam.** Next dispatch-guards maintenance round; references/forms.md and SKILL.md's hand-off
-section.

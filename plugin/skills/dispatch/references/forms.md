@@ -1,8 +1,9 @@
-# Dispatch forms: roadmap and enumeration
+# Dispatch forms: roadmap, enumeration, wave plan
 
 Reference of the `dispatch` skill. Open it when a brief hands over a
-procedure or an exhaustive comparison. The standing rules every agent
-gets are in `agent-rules.md`.
+procedure or an exhaustive comparison, or before the first wave of a
+build run. The standing rules every agent gets are in
+`agent-rules.md`.
 
 ## 3. The roadmap form
 
@@ -39,3 +40,22 @@ stays with the reviewing tier.
 
 Before opening the file, recompute a count yourself, then check a
 sample of quotes against the source.
+
+## The wave plan
+
+For a build run of several lanes or waves. Write it to the repo's
+carrier (ledger or item file) before wave 1 starts. A plan kept in
+chat is re-derived at every wave, and the timer is what drops out.
+
+    Wave <n>:
+      Lanes:    per lane the model, the write boundary, and its
+                worktree (one per write lane, SKILL.md Worktrees).
+      Serial:   what only one lane may use at a time (metered AI
+                runs, schema migrations), and which lane holds it.
+      Balance:  items expected to close, items expected to open.
+      Horizon:  per lane, a timer. A lane that is another session
+                also gets an idle subscription, which never
+                replaces the timer.
+
+A wave that closes fewer items than it opens owes a retirement
+pass before the next wave starts.
