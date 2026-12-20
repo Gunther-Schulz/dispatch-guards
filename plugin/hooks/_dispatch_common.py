@@ -526,7 +526,7 @@ def is_push_command(cmd: str) -> bool:
       config write with a push-discipline message, and reminded the main
       session of a claim check for a command that publishes nothing.
       (What that command DOES warrant — it rewrites the shared config
-      from a worktree — is worktree-config-gate's lane.) Scoped to the
+      from a worktree — is the worktree skill's subject.) Scoped to the
       token, not the command: `git remote set-url --push … && git push`
       still matches on the later bare `push`.
 
