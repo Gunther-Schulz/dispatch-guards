@@ -13,10 +13,9 @@ Survey items 2+4 converge here: this IS the end-to-end deny-arm test.
 
 Boundary: STATELESS guards only. The bench never seeds state, so the
 stateful gates are EXCLUDED by a declared dict (EXCLUDED_STATEFUL:
-`push-claim-reminder` — a repository with outgoing commits,
+`push-claim-reminder` — a repository with outgoing commits — and
 `writer-claims-gate` — a claims store seeded across a
-PostToolUse/PreToolUse pair — and `writer-reservation-gate` — a
-reservation object inside a real git dir): a stdin-only case for
+PostToolUse/PreToolUse pair): a stdin-only case for
 any of them would be a vacuous `silent`, and each one's end-to-end
 coverage lives inside its own `--test`, which can seed that state.
 A hook with no corpus case that is NOT stateful is a named debt, the
@@ -107,10 +106,6 @@ EXCLUDED_STATEFUL = {
     "writer-claims-gate.py": "stateful: needs a claims store seeded "
         "across a PostToolUse/PreToolUse pair, which the bench never "
         "provides; a stdin-only case would be a vacuous silent",
-    "writer-reservation-gate.py": "stateful: needs a real git fixture "
-        "repo plus a reservation object in its git dir, which the "
-        "bench never provides; a stdin-only case would be a vacuous "
-        "silent",
 }
 _NO_CASE_YET = "no corpus case yet; covered by its own --test only"
 UNCOVERED_DECLARED = {
