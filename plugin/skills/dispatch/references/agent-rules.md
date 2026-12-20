@@ -6,6 +6,9 @@ brief above wins where it says otherwise):
   detail in a data file the brief allows, or send it with SendMessage
   (at most {max_chars} characters each), and keep the result in the
   final message.
+- End the final message with this line, as its last line:
+  `Desk: draft, then rounds, before relaying or deciding on this.`
+  It reminds the dispatcher; nothing else carries it there.
 - Report what you did, the checks you ran with their real output
   (skipped checks included), where you departed from the brief and
   why, and what is missing or unverified. Mark anything you state

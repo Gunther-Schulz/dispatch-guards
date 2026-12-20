@@ -681,6 +681,11 @@ if __name__ == "__main__":
         assert "session_old" not in _p and "{" not in _p, _p
         assert "8,000 characters" in _p, _p
         assert "`Claude-Agent: opus-fix-tests`" in _p, _p
+        # 2026-12-20 (stellwerk LEDGER): a named teammate's report fires
+        # no hook in the dispatching session, so the rounds reminder
+        # rides the report itself; the rules ask for it as the last line.
+        assert ("`Desk: draft, then rounds, before relaying or deciding "
+                "on this.`") in _p, _p
         with tempfile.NamedTemporaryFile("w", suffix=".json",
                                          delete=False) as _bad:
             _bad.write('{"max_message_chars": "9", "ask_models": ["fable"]}')
