@@ -35,7 +35,6 @@ All three are model-invoked — they trigger from their descriptions;
 | `worktree-config-gate` | PreToolUse Bash | **staged, default-warn** — a shared-config write (`git remote add\|remove\|rename\|set-url\|set-head\|set-branches`, or a non-`--worktree` `git config` write) issued from inside a linked worktree, where it rewrites `.git/config` for every checkout including the main clone. `git remote` has no `--worktree` form at all, which is what makes it the trap. Worktree detection is git's own (`rev-parse --git-dir` vs `--git-common-dir`), run only after the token shape matches; the correct recipe (`git config --worktree …`) and writes aimed elsewhere (`--global`, `--system`, `--file`) never fire |
 | `message-payload-gate` | PreToolUse SendMessage | denies oversized string messages from a subagent to its dispatcher — payload belongs in a file, the message carries the pointer: an injected payload occupies the dispatcher's context for the rest of the session (it has also coincided with full prompt-cache rewrites — correlation recorded but unproven, `dev-notes/payload-cache-correlation.md`; the lane rests on context economy alone); dispatcher→subagent stays free |
 | `dispatch-log` | PostToolUse Agent\|Task | appends one mechanical JSONL line per dispatch (`~/.local/share/claude/dispatch-log.jsonl`, `$CLAUDE_DISPATCH_LOG` override) |
-| `writer-claims-gate` | PreToolUse+PostToolUse Write\|Edit | **staged, default-warn** — PostToolUse records subagent write claims (TTL `write_claim_ttl_hours`); PreToolUse fires on a cross-agent same-file write, and reminds (never denies) the main session when a live subagent claimed the file (§4 mirror duty). Claims store: `~/.local/share/claude/write-claims.jsonl` (`$CLAUDE_DISPATCH_GUARDS_CLAIMS` override) |
 
 All guards fail open on hook-input parse errors and ship a `--test`
 bite-test (`python3 hooks/<guard>.py --test`). Fail-open means a
@@ -75,7 +74,8 @@ real guard scripts end-to-end (stdin → stdout JSON) and fails on
 any missed catch or false fire — including the historical
 false-fire regressions. It is both the deny-arm regression net and
 the catch-rate/false-fire measurement; stateful guards
-(writer-claims) carry their e2e inside their own `--test` instead.
+(push-claim-reminder) carry their e2e inside their own `--test`
+instead.
 
 ## Optional site surfaces
 
@@ -112,8 +112,7 @@ generic reminder wording). Site policy lives in
   "ask_models": ["fable"],
   "discipline_doc": "dispatch skill",
   "max_message_chars": 8000,
-  "guard_modes": {"writer-claims-gate": "warn"},
-  "write_claim_ttl_hours": 6,
+  "guard_modes": {"message-payload-gate": "warn"},
   "push_claim_exempt": ["~/dev/dotfiles"]
 }
 ```
@@ -135,8 +134,6 @@ generic reminder wording). Site policy lives in
   unset guards keep their shipped default (`deny` for the
   established gates, `warn` for the staged writer
   and worktree lanes).
-- `write_claim_ttl_hours` — writer-claims freshness window
-  (default 6).
 - `push_claim_exempt` — repositories (paths, worktrees included)
   whose owner pushes everything local on purpose; the push check is
   silent there (default none).

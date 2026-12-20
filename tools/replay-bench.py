@@ -13,10 +13,8 @@ Survey items 2+4 converge here: this IS the end-to-end deny-arm test.
 
 Boundary: STATELESS guards only. The bench never seeds state, so the
 stateful gates are EXCLUDED by a declared dict (EXCLUDED_STATEFUL:
-`push-claim-reminder` — a repository with outgoing commits — and
-`writer-claims-gate` — a claims store seeded across a
-PostToolUse/PreToolUse pair): a stdin-only case for
-any of them would be a vacuous `silent`, and each one's end-to-end
+`push-claim-reminder` — a repository with outgoing commits): a
+stdin-only case for any of them would be a vacuous `silent`, and each one's end-to-end
 coverage lives inside its own `--test`, which can seed that state.
 A hook with no corpus case that is NOT stateful is a named debt, the
 second declared dict (UNCOVERED_DECLARED). Both dicts are VERIFIED on
@@ -25,10 +23,10 @@ read at run time, minus _dispatch_common.py) has a corpus case or
 sits in exactly one dict, no member has a case, no member names a
 missing file; a violation prints the hook and the rule and exits 1.
 
-Isolation: every run pins CLAUDE_DISPATCH_GUARDS_CONFIG,
-CLAUDE_DISPATCH_GUARDS_FIRELOG and CLAUDE_DISPATCH_GUARDS_CLAIMS into
-a per-run temp dir, so a bench run never reads the site config and
-never appends to the real fire log or claims store.
+Isolation: every run pins CLAUDE_DISPATCH_GUARDS_CONFIG and
+CLAUDE_DISPATCH_GUARDS_FIRELOG into a per-run temp dir, so a bench
+run never reads the site config and never appends to the real fire
+log.
 
 Corpus format (JSONL, one case per line):
 
@@ -103,9 +101,6 @@ EXCLUDED_STATEFUL = {
         "read off a repository's outgoing commits; its own --test builds "
         "the repositories and runs the script end to end. A stdin-only "
         "case would be a vacuous silent",
-    "writer-claims-gate.py": "stateful: needs a claims store seeded "
-        "across a PostToolUse/PreToolUse pair, which the bench never "
-        "provides; a stdin-only case would be a vacuous silent",
 }
 _NO_CASE_YET = "no corpus case yet; covered by its own --test only"
 UNCOVERED_DECLARED = {
@@ -202,7 +197,6 @@ def run_case(case: dict, tmp: Path, index: int) -> tuple[str, str, str]:
 
     env = dict(os.environ)
     env["CLAUDE_DISPATCH_GUARDS_FIRELOG"] = str(tmp / f"fires-{index}.jsonl")
-    env["CLAUDE_DISPATCH_GUARDS_CLAIMS"] = str(tmp / f"claims-{index}.jsonl")
     if "config" in case:
         cfg = tmp / f"config-{index}.json"
         cfg.write_text(json.dumps(case["config"]), encoding="utf-8")
@@ -436,8 +430,8 @@ def _test() -> int:
         UNCOVERED_DECLARED.update(_un)
 
     bad += _arm("member removed",
-                lambda: EXCLUDED_STATEFUL.pop("writer-claims-gate.py"),
-                _restore, "writer-claims-gate.py", "neither")
+                lambda: EXCLUDED_STATEFUL.pop("push-claim-reminder.py"),
+                _restore, "push-claim-reminder.py", "neither")
     bad += _arm("phantom member",
                 lambda: UNCOVERED_DECLARED.update({"no-such-hook.py": "x"}),
                 _restore, "no-such-hook.py", "no such hook file")
@@ -447,8 +441,8 @@ def _test() -> int:
                 _restore, "agent-model-gate.py", "has corpus cases")
     bad += _arm("in both dicts",
                 lambda: UNCOVERED_DECLARED.update(
-                    {"writer-claims-gate.py": "x"}),
-                _restore, "writer-claims-gate.py", "BOTH")
+                    {"push-claim-reminder.py": "x"}),
+                _restore, "push-claim-reminder.py", "BOTH")
     with tempfile.TemporaryDirectory(prefix="rb-selftest-hooks-") as hd:
         hdp = Path(hd)
         for name in os.listdir(HOOKS):
@@ -467,7 +461,7 @@ def _test() -> int:
         sys.argv = ["replay-bench.py"]
         results = []
         for mutate in (lambda: EXCLUDED_STATEFUL.pop(
-                "writer-claims-gate.py"), lambda: None):
+                "push-claim-reminder.py"), lambda: None):
             _restore()
             mutate()
             buf = io.StringIO()
@@ -478,7 +472,7 @@ def _test() -> int:
         sys.argv = _argv
         _restore()
     (rc_red, out_red), (rc_ok, out_ok) = results
-    if (rc_red != 1 or "COVERAGE VIOLATION writer-claims-gate.py" not in
+    if (rc_red != 1 or "COVERAGE VIOLATION push-claim-reminder.py" not in
             out_red):
         bad += 1
         print(f"FAIL [coverage, main red]: rc={rc_red}", file=sys.stderr)

@@ -43,15 +43,6 @@
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/message-payload-gate.py"
           }
         ]
-      },
-      {
-        "matcher": "Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/writer-claims-gate.py"
-          }
-        ]
       }
     ],
     "PostToolUse": [
@@ -61,15 +52,6 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/dispatch-log.py"
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/writer-claims-gate.py"
           }
         ]
       }
