@@ -35,6 +35,9 @@ doctor are the tripwire for a harness change that silently breaks
 the scan (transcript-format drift class — the corpus-edit gate died
 fail-open exactly that way once).
 
+Exempt (2026-12-20): subagent types web-fetch, claude-code-guide and
+Explore, read-only lookups whose brief is a URL or a question.
+
 Accepted residue: the scan proves the skill was LOADED this session,
 not that it is still in context after compaction — the trade the
 session scope deliberately makes; and a dispatching agent whose tool
@@ -53,6 +56,12 @@ from _dispatch_common import fire  # noqa: E402
 _SOURCE = "dispatch-guards/dispatch-skill-gate"
 
 _DISPATCH_TOOLS = ("Agent", "Task", "Workflow")
+# Read-only lookup types: a page fetch, a docs question, a code search.
+# Their briefs are a URL or a question; the skill's brief and report
+# discipline has nothing to check there (hook review 2026-12-20: 4 of 8
+# sampled denies blocked a page lookup, and the session switched to a
+# direct fetch). Exact names, case included.
+_EXEMPT_TYPES = frozenset({"web-fetch", "claude-code-guide", "Explore"})
 _SKILL_MD_SUFFIX = "/skills/dispatch/SKILL.md"
 
 
@@ -152,6 +161,9 @@ def main() -> int:
     except (json.JSONDecodeError, ValueError):
         return 0  # never fail the workflow on a hook parse error
     if payload.get("tool_name") not in _DISPATCH_TOOLS:
+        return 0
+    if (payload.get("tool_input") or {}).get("subagent_type") \
+            in _EXEMPT_TYPES:
         return 0
     transcript_path = payload.get("transcript_path", "")
     if not transcript_path:
@@ -262,6 +274,21 @@ if __name__ == "__main__":
             ret, out, exited, code = run_main(json.dumps({
                 "tool_name": "Agent", "transcript_path": t}))
             assert exited is False and ret == 0 and out == ""
+
+            # 2026-12-20 (hook review: 4 of 8 sampled denies blocked a
+            # simple page lookup): the read-only lookup types are
+            # exempt, every other type still denies without the load.
+            write_transcript(t, [tool_event("Bash", {"command": "ls"})])
+            for st in ("web-fetch", "claude-code-guide", "Explore"):
+                ret, out, exited, code = run_main(json.dumps({
+                    "tool_name": "Agent", "transcript_path": t,
+                    "tool_input": {"subagent_type": st}}))
+                assert exited is False and out == "", st
+            for st in ("general-purpose", "explore", "Plan", None):
+                ret, out, exited, code = run_main(json.dumps({
+                    "tool_name": "Agent", "transcript_path": t,
+                    "tool_input": {"subagent_type": st}}))
+                assert exited is True and '"deny"' in out, st
 
             ret, out, exited, code = run_main("not json")
             assert ret == 0 and exited is False
