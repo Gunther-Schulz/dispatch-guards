@@ -88,8 +88,10 @@ are not — this repo carries both sides, and the split is the design.
   "no `LEDGER.md`" deviation — that deviation's own revisit condition
   ("if multi-session work here starts re-deriving settled ground")
   fired when multi-session corpus work began running in this repo.
-- `ITEMS.md` — the work-item carrier (lifecycle plugin; the
-  declaration is `.claude/lifecycle.json`). Parked items carry
+- `ITEMS.md` — the work-item carrier, a plain file (written
+  through the lifecycle plugin until its retirement on
+  2026-12-20; the `.claude/lifecycle.json` declaration was
+  removed then). Parked items carry
   their named missing evidence, ready items are decision-complete
   and dispatchable. Closures MOVE to `ITEMS-DONE.md`; nothing
   closes in place. Migrated from `BACKLOG.md` on 2026-09-12.
