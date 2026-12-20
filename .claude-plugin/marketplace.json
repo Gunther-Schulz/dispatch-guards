@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "dispatch-guards",
-      "description": "What a brief settles and how agent work is integrated, plus guards: model gate with standing agent rules, push and amend gates, writer collision warnings, dispatch log.",
+      "description": "What a brief settles and how agent work is integrated, plus guards: model gate with standing agent rules, push gates, dispatch log.",
       "source": "./plugin"
     }
   ]

@@ -205,10 +205,9 @@ resets it: `references/tier-readiness.md`.
 
 ## Guards
 
-The plugin's hooks block pushes and amends by agents, pushes of
-commits you have not seen, dispatches without a model, and oversized
-messages, and they warn when writers
-collide. Each hook's docstring (`hooks/`, wiring in `hooks.json`) is
+The plugin's hooks block pushes by agents, pushes of commits you
+have not seen, dispatches without a model, and oversized messages.
+Each hook's docstring (`hooks/`, wiring in `hooks.json`) is
 the authority on what it does. After a deny, fix what it names. If it
 fired on legitimate work, report that instead of working around it. A
 permission dialog is the operator's veto on a decision you have

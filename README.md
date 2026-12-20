@@ -129,9 +129,8 @@ generic reminder wording). Site policy lives in
 - `max_message_chars` — payload-gate threshold for subagent→dispatcher
   messages (default 8000).
 - `guard_modes` — per-guard deny-lane mode (`deny`/`warn`/`off`);
-  unset guards keep their shipped default (`deny` for the
-  established gates, `warn` for the staged writer
-  and worktree lanes).
+  unset guards keep their shipped default (`deny` for every
+  shipped lane as of 0.13.0).
 - `push_claim_exempt` — repositories (paths, worktrees included)
   whose owner pushes everything local on purpose; the push check is
   silent there (default none).
