@@ -40,7 +40,23 @@ nothing.
 COULD NOT VERIFY, verb CONTEXT, never a deny: the pushed copy or
 revision cannot be established (an unknown variable, a relocated git
 directory, git failing), or the same command moves the branch first
-(checkout, merge, cherry-pick, rebase, pull, reset). One line says so.
+(checkout, merge, cherry-pick, rebase, reset). One line says so.
+
+Computed although the command changes the branch before its push
+(2026-12-20; 36 could-not-read warnings in four days were this shape,
+the operator's preferred commit-and-push form):
+- A commit the same command makes is this session's own by
+  construction, and the outgoing set read before it runs is the rest
+  of what goes out.
+- A `git pull` earlier in the command (`--rebase`, `--ff-only`,
+  merge) in the pushed copy, from the remote the push goes to: it
+  brings in commits that are on that remote already, so they are not
+  outgoing; what it rebases or merges over them is the set read now,
+  plus a merge commit the command makes. A pull from ANOTHER remote,
+  or in a copy that cannot be established, stays could-not-verify.
+- A revision named through `$(git rev-parse HEAD)`, inline or by a
+  variable assigned that way in the same copy, is HEAD (the form
+  "push the hash that was read" in the residue below takes).
 
 Site policy `push_claim_exempt` lists repositories whose owner pushes
 everything local on purpose; the guard is silent there.
@@ -147,6 +163,18 @@ _GIT_GLOBAL_WITH_ARG = frozenset({"-C", "-c", "--git-dir", "--work-tree",
                                   "--config-env"})
 _PUSH_OPT_WITH_ARG = frozenset({"-o", "--push-option", "--repo",
                                 "--receive-pack", "--exec"})
+_PULL_OPT_WITH_ARG = frozenset({"-s", "--strategy", "-X",
+                                "--strategy-option", "--depth",
+                                "--upload-pack", "-j", "--jobs",
+                                "--shallow-since", "--shallow-exclude",
+                                "--recurse-submodules-default"})
+# `$(git rev-parse HEAD)` read before the push, inline or into a
+# variable, is replaced by this word before the command is split, so it
+# survives as ONE word that names HEAD of the copy it was read in.
+_HEAD_WORD = "__push_check_rev_parse_HEAD__"
+_REV_PARSE_HEAD = re.compile(
+    r"\$\(\s*git\s+rev-parse\s+"
+    r"(?:(?:--short(?:=\d+)?|--verify|-q|--quiet)\s+)*(?:HEAD|@)\s*\)")
 
 
 def strip_comments(cmd: str) -> str:
@@ -176,6 +204,7 @@ def _tokens(cmd: str) -> list:
     """Shell words and separator runs. Raises ValueError on quoting
     that does not parse."""
     cmd = strip_comments(strip_heredoc_bodies(cmd)).replace("\\\n", " ")
+    cmd = _REV_PARSE_HEAD.sub(_HEAD_WORD, cmd)
     cmd = re.sub(r"\d*>&\d|&>>?", " > ", cmd.replace("2>&1", " "))
     lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()\n")
     lex.whitespace = " \t\r"
@@ -232,12 +261,29 @@ def _skip_wrappers(words: list) -> list:
 
 
 def read_command(cmd: str, cwd: str) -> list:
-    """Every push in `cmd`: (directory or None, argument list, whether
-    an earlier part of the command moved the branch). Raises ValueError
-    when the quoting does not parse."""
+    """Every push in `cmd`: (directory or None, argument list, the moves
+    an earlier part of the command made). A move is ("pull", directory
+    or None, pull arguments) or ("other", None, [verb]). Push arguments
+    come back with known variables filled in; one that cannot be keeps
+    a `$`. Raises ValueError when the quoting does not parse."""
     env = {"HOME": os.path.expanduser("~")}
     here: str | None = cwd
-    pushes, moved, relocated = [], False, False
+    pushes, moves, relocated = [], [], False
+    head_at: dict = {}       # variable holding HEAD -> copy it was read in
+
+    def push_args(where, words):
+        out = []
+        for w in words:
+            names = [a or b for a, b in _VAR.findall(w)]
+            stale = [n for n in names if env.get(n) == _HEAD_WORD
+                     and head_at.get(n) != where]
+            inline = _HEAD_WORD in w and here != where
+            value = None if stale or inline else _expand(w, env)
+            if value is None:
+                out.append("$unresolved" if names or inline else w)
+            else:
+                out.append(value)
+        return out
 
     def into(base, word):
         target = _expand(word, env)
@@ -255,8 +301,11 @@ def read_command(cmd: str, cwd: str) -> list:
                 relocated |= m.group(1) in ("GIT_DIR", "GIT_WORK_TREE")
                 value = _expand(m.group(2), env)
                 env.pop(m.group(1), None)
+                head_at.pop(m.group(1), None)
                 if value is not None:
                     env[m.group(1)] = value
+                    if value == _HEAD_WORD:
+                        head_at[m.group(1)] = here
             elif seg[i] == "export":
                 pass
             elif seg[i] not in _TRANSPARENT:
@@ -276,7 +325,7 @@ def read_command(cmd: str, cwd: str) -> list:
         elif name == "popd":
             here = None
         elif name == "gh" and "--push" in words:
-            pushes.append((here, [], moved))
+            pushes.append((here, [], tuple(moves)))
         elif name == "git":
             where, j = None if relocated else here, 1
             while j < len(words) and words[j].startswith("-"):
@@ -288,11 +337,31 @@ def read_command(cmd: str, cwd: str) -> list:
                     j += 1
                 j += 1
             verb = words[j] if j < len(words) else None
-            if verb in _MOVES_HEAD:
-                moved = True
+            if verb == "pull":
+                moves.append(("pull", where, words[j + 1:]))
+            elif verb in _MOVES_HEAD:
+                moves.append(("other", None, [verb]))
             elif verb == "push":
-                pushes.append((where, words[j + 1:], moved))
+                pushes.append((where, push_args(where, words[j + 1:]),
+                               tuple(moves)))
     return pushes
+
+
+def pull_remote(args: list) -> tuple:
+    """(remote named or None, readable) of a `git pull`'s arguments."""
+    plain, i = [], 0
+    while i < len(args):
+        a = args[i]
+        if _REDIRECT.match(a):
+            i += 1 if re.match(r"^\d*(?:>>?|<)$", a) else 0
+        elif a in _PULL_OPT_WITH_ARG:
+            i += 1
+        elif not a.startswith("-"):
+            plain.append(a)
+        i += 1
+    if any("$" in a for a in plain):
+        return None, False
+    return (plain[0] if plain else None), True
 
 
 def pushed(args: list) -> tuple:
@@ -315,6 +384,8 @@ def pushed(args: list) -> tuple:
     remote, specs = (plain[0] if plain else None), plain[1:]
     for spec in specs:
         src, _, dst = spec.lstrip("+").partition(":")
+        if src == _HEAD_WORD:
+            src = "HEAD"
         if src:
             revs.append(src)
         elif not dst:
@@ -368,6 +439,32 @@ def _target_remote(directory: str, named: str | None) -> str | None:
         if value in remotes:
             return value
     return "origin" if "origin" in remotes else None
+
+
+def _pull_source(directory: str) -> str | None:
+    """The remote a bare `git pull` in `directory` merges from."""
+    branch = (_git(directory, "symbolic-ref", "--short", "HEAD") or "").strip()
+    value = (_git(directory, "config", "--get",
+                  f"branch.{branch}.remote") or "").strip()
+    return value or None
+
+
+def unmovable(directory: str, target: str | None, moves: tuple) -> str:
+    """Why the branch moves before the push in a way the outgoing set
+    read now does not cover, or "" when it does not."""
+    for kind, where, args in moves:
+        if kind != "pull":
+            return "the same command moves the branch first"
+        if where is not None and os.path.realpath(where) != \
+                os.path.realpath(directory):
+            continue            # another copy's branch
+        named, readable = pull_remote(args)
+        source = named if named else _pull_source(directory)
+        if where is None or not readable or target is None \
+                or source != target:
+            return ("the same command pulls from a remote other than the "
+                    "one it pushes to, or from one it cannot name")
+    return ""
 
 
 def not_ours(directory: str, remote: str | None, revs: list,
@@ -491,7 +588,7 @@ def check(payload: dict) -> tuple | None:
             return None
         return "unverified", unread.format("the quoting does not parse")
     ids, found, failed = None, [], None
-    for directory, args, moved in pushes:
+    for directory, args, moves in pushes:
         remote, revs = pushed(args)
         if not revs:
             continue
@@ -502,13 +599,14 @@ def check(payload: dict) -> tuple | None:
             continue
         if ids is None:
             ids = own_ids(payload)
-        answer = not_ours(directory, _target_remote(directory, remote),
-                          revs, ids)
+        target = _target_remote(directory, remote)
+        answer = not_ours(directory, target, revs, ids)
         if answer is None:
             failed = f"git could not answer in {directory}"
             continue
-        if moved:
-            failed = "the same command moves the branch first"
+        why = unmovable(directory, target, moves) if moves else ""
+        if why:
+            failed = why
         named, total = answer
         if unseen(named, payload) and not refused_before(named, payload):
             if can_remember(payload):
@@ -713,8 +811,60 @@ def _selftest() -> None:
                 f"env GIT_DIR={foreign}/.git git push"):
         assert kind(cmd, own) == "unverified", cmd
     for verb in ("checkout x", "switch x", "merge x", "cherry-pick x",
-                 "pull --rebase", "rebase x", "reset --hard x"):
+                 "rebase x", "reset --hard x"):
         assert kind(f"git {verb} && git push", own) == "unverified", verb
+
+    # 2026-12-20: the operator's commit-and-push shapes, as logged
+    # (dispatch-guards-fires.jsonl, push-claim-reminder, from
+    # 2026-12-16T13: 36 "moves the branch first", 74 of 81 "through a
+    # variable or option" were `$h` from `h=$(git rev-parse HEAD)`).
+    # They COMPUTE now: silent over own commits, a refusal where an
+    # EXISTING outgoing commit is foreign and unshown. RED FIRST: against
+    # the 0.12.2 hook every one of these answered "unverified".
+    logged = (
+        "git pull -q --rebase 2>/dev/null; git --no-optional-locks status "
+        "--porcelain | grep -v '^??' ; git commit -q -m \"x\n\nbody\" -- f "
+        "; git push -q 2>&1 | grep -i rejected; git log --oneline -1",
+        "git add f ; git commit -q -m x ; git pull -q --rebase ; "
+        "git push -q ; grep -i x f ; git status -s | head",
+        "git fetch -q ; git pull -q --ff-only ; git add -N f ; "
+        "git commit -q -m x ; git push -q",
+        "git pull -q && git commit -qm x && git push -q origin main",
+        "git pull -q origin main && git push -q",
+        "git commit -q -m \"x\" -- f && h=$(git rev-parse HEAD) && "
+        "git log --oneline @{u}.. && git push -q origin "
+        "$h:refs/heads/main 2>&1 | grep -v '^\\s' | head -3; "
+        "git log --oneline -1 origin/main",
+        "h=$(git rev-parse --short HEAD); "
+        "git push -q origin \"${h}:refs/heads/main\" 2>&1",
+        "git commit -qm x && git push -q origin "
+        "\"$(git rev-parse HEAD):refs/heads/main\" 2>&1",
+    )
+    for cmd in logged:
+        assert ask(cmd, own) is None, cmd
+        for d in (foreign, bare):
+            assert kind(cmd, d) == "deny", (d.name, cmd)
+    # A pull in ANOTHER copy does not move the pushed branch.
+    assert ask(f"git -C {foreign} pull -q && git push -q", own) is None
+    # Still could-not-verify: a pull from another remote than the push
+    # target, a HEAD read in another copy, a real unknown variable.
+    git(two, "config", "--unset", "branch.main.pushRemote")
+    assert ask("git push origin main", two) is None
+    for cmd in ("git pull -q public main && git push -q origin main",
+                "git pull -q $R main && git push -q origin main",
+                f"cd {foreign}; h=$(git rev-parse HEAD); cd {two}; "
+                "git push -q origin $h:refs/heads/main",
+                f"git -C {foreign} push origin "
+                "\"$(git rev-parse HEAD):refs/heads/main\"",
+                "h=$(git -C x rev-parse HEAD); git push origin $h:main",
+                "git push -q origin $SHA:refs/heads/main"):
+        assert kind(cmd, two) == "unverified", cmd
+    git(two, "config", "branch.main.remote", "public")
+    assert kind("git pull -q --rebase && git push -q origin main",
+                two) == "unverified"
+    git(two, "config", "branch.main.remote", "origin")
+    assert ask("git pull -q --rebase && git push -q origin main",
+               two) is None
     assert ask("git push && git checkout x", own) is None
     assert kind("echo it's; git push", foreign) == "unverified"
 
