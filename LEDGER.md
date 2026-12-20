@@ -212,3 +212,4 @@ decision: should deny() consult guard_modes globally, given a fire-rate case for
 dropped: dg-5 — overtaken by afe2e71: the text or hook lane it repairs was removed
 dropped: dg-11 — overtaken by afe2e71: the text or hook lane it repairs was removed
 dropped: dg-16 — overtaken by afe2e71: the text or hook lane it repairs was removed
+decision: Is dg-40 (one-writer default, reservation-gate promotion) still open? → DROPPED 2026-12-20 as moot: the reservation and claims gates were cut on the hook review (operator "yes, go"); lane isolation is tested by the worktree mode of dotfiles tools/build-loop; docs/directives/claim-lifecycle-2026-12-19.md is moot with it
