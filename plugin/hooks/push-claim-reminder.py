@@ -37,26 +37,24 @@ branch of the TARGET remote, so a commit that is already on a private
 remote still counts for a public one. A deletion and a dry run publish
 nothing.
 
-COULD NOT VERIFY, verb CONTEXT, never a deny: the pushed copy or
+COULD NOT VERIFY is SILENT (2026-12-20): where the pushed copy or
 revision cannot be established (an unknown variable, a relocated git
-directory, git failing), or the same command moves the branch first
-(checkout, merge, cherry-pick, rebase, reset). One line says so.
+directory, git failing, quoting that does not parse), or no refusal
+could be remembered, the guard says nothing. Until then it said so in
+one line of context: 122 such lines in a week, none acted on (hook
+review 2026-12-20, dotfiles claude/records/hook-review-2026-12-20.md).
+The fused-push deny (a push sharing a command with a commit or a log)
+was cut on 2026-12-14; sessions still running a plugin version before
+0.12.0 keep firing it until they restart.
 
-Computed although the command changes the branch before its push
-(2026-12-20; 36 could-not-read warnings in four days were this shape,
-the operator's preferred commit-and-push form):
-- A commit the same command makes is this session's own by
-  construction, and the outgoing set read before it runs is the rest
-  of what goes out.
-- A `git pull` earlier in the command (`--rebase`, `--ff-only`,
-  merge) in the pushed copy, from the remote the push goes to: it
-  brings in commits that are on that remote already, so they are not
-  outgoing; what it rebases or merges over them is the set read now,
-  plus a merge commit the command makes. A pull from ANOTHER remote,
-  or in a copy that cannot be established, stays could-not-verify.
-- A revision named through `$(git rev-parse HEAD)`, inline or by a
-  variable assigned that way in the same copy, is HEAD (the form
-  "push the hash that was read" in the residue below takes).
+The outgoing set is read when the hook runs. A command that changes
+the branch before its push (a commit, a pull, a checkout) is judged
+on that set: a commit the same command makes is this session's own by
+construction, and a pull from the push target brings in only commits
+that remote already has. A revision named through
+`$(git rev-parse HEAD)`, inline or by a variable assigned that way in
+the same copy, is HEAD (the form "push the hash that was read" in the
+residue below takes).
 
 Site policy `push_claim_exempt` lists repositories whose owner pushes
 everything local on purpose; the guard is silent there.
@@ -73,6 +71,7 @@ Accepted residue:
 - A push inside a quoted string (`bash -c "git push"`, `"$(…)"`), in
   an alias or in a script is not read.
 - `cd` inside a subshell is taken to persist.
+- A push in a command whose quoting does not parse is not read.
 - A SPACED heredoc opener (`<< EOF`) is not recognised, so its body is
   read as commands. Admitting the space would let `$((a << b))`
   swallow the rest of the command.
@@ -90,7 +89,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from _dispatch_common import (fire, fire_log, fire_log_path, is_subagent,  # noqa: E402
+from _dispatch_common import (fire, fire_log_path, is_subagent,  # noqa: E402
                               policy, remote_session_ids)
 
 _SOURCE = "dispatch-guards/push-claim-reminder"
@@ -155,19 +154,11 @@ _TRANSPARENT = frozenset({"do", "then", "else", "if", "while", "until",
 _WRAPPERS = frozenset({"command", "time", "nohup", "exec", "env", "sudo",
                        "timeout", "nice", "ionice", "setsid", "stdbuf"})
 _WRAPPER_ARG = re.compile(r"^(?:-.*|[\d.]+[smhd]?|\w+=.*)$")
-# Subcommands that move the branch a later push in the command sends.
-_MOVES_HEAD = frozenset({"checkout", "switch", "merge", "cherry-pick",
-                         "rebase", "pull", "reset", "revert", "am"})
 _GIT_GLOBAL_WITH_ARG = frozenset({"-C", "-c", "--git-dir", "--work-tree",
                                   "--namespace", "--exec-path",
                                   "--config-env"})
 _PUSH_OPT_WITH_ARG = frozenset({"-o", "--push-option", "--repo",
                                 "--receive-pack", "--exec"})
-_PULL_OPT_WITH_ARG = frozenset({"-s", "--strategy", "-X",
-                                "--strategy-option", "--depth",
-                                "--upload-pack", "-j", "--jobs",
-                                "--shallow-since", "--shallow-exclude",
-                                "--recurse-submodules-default"})
 # `$(git rev-parse HEAD)` read before the push, inline or into a
 # variable, is replaced by this word before the command is split, so it
 # survives as ONE word that names HEAD of the copy it was read in.
@@ -261,14 +252,12 @@ def _skip_wrappers(words: list) -> list:
 
 
 def read_command(cmd: str, cwd: str) -> list:
-    """Every push in `cmd`: (directory or None, argument list, the moves
-    an earlier part of the command made). A move is ("pull", directory
-    or None, pull arguments) or ("other", None, [verb]). Push arguments
-    come back with known variables filled in; one that cannot be keeps
-    a `$`. Raises ValueError when the quoting does not parse."""
+    """Every push in `cmd`: (directory or None, argument list). Push
+    arguments come back with known variables filled in; one that cannot
+    be keeps a `$`. Raises ValueError when the quoting does not parse."""
     env = {"HOME": os.path.expanduser("~")}
     here: str | None = cwd
-    pushes, moves, relocated = [], [], False
+    pushes, relocated = [], False
     head_at: dict = {}       # variable holding HEAD -> copy it was read in
 
     def push_args(where, words):
@@ -325,7 +314,7 @@ def read_command(cmd: str, cwd: str) -> list:
         elif name == "popd":
             here = None
         elif name == "gh" and "--push" in words:
-            pushes.append((here, [], tuple(moves)))
+            pushes.append((here, []))
         elif name == "git":
             where, j = None if relocated else here, 1
             while j < len(words) and words[j].startswith("-"):
@@ -336,32 +325,9 @@ def read_command(cmd: str, cwd: str) -> list:
                         where = into(where, words[j + 1])
                     j += 1
                 j += 1
-            verb = words[j] if j < len(words) else None
-            if verb == "pull":
-                moves.append(("pull", where, words[j + 1:]))
-            elif verb in _MOVES_HEAD:
-                moves.append(("other", None, [verb]))
-            elif verb == "push":
-                pushes.append((where, push_args(where, words[j + 1:]),
-                               tuple(moves)))
+            if j < len(words) and words[j] == "push":
+                pushes.append((where, push_args(where, words[j + 1:])))
     return pushes
-
-
-def pull_remote(args: list) -> tuple:
-    """(remote named or None, readable) of a `git pull`'s arguments."""
-    plain, i = [], 0
-    while i < len(args):
-        a = args[i]
-        if _REDIRECT.match(a):
-            i += 1 if re.match(r"^\d*(?:>>?|<)$", a) else 0
-        elif a in _PULL_OPT_WITH_ARG:
-            i += 1
-        elif not a.startswith("-"):
-            plain.append(a)
-        i += 1
-    if any("$" in a for a in plain):
-        return None, False
-    return (plain[0] if plain else None), True
 
 
 def pushed(args: list) -> tuple:
@@ -439,32 +405,6 @@ def _target_remote(directory: str, named: str | None) -> str | None:
         if value in remotes:
             return value
     return "origin" if "origin" in remotes else None
-
-
-def _pull_source(directory: str) -> str | None:
-    """The remote a bare `git pull` in `directory` merges from."""
-    branch = (_git(directory, "symbolic-ref", "--short", "HEAD") or "").strip()
-    value = (_git(directory, "config", "--get",
-                  f"branch.{branch}.remote") or "").strip()
-    return value or None
-
-
-def unmovable(directory: str, target: str | None, moves: tuple) -> str:
-    """Why the branch moves before the push in a way the outgoing set
-    read now does not cover, or "" when it does not."""
-    for kind, where, args in moves:
-        if kind != "pull":
-            return "the same command moves the branch first"
-        if where is not None and os.path.realpath(where) != \
-                os.path.realpath(directory):
-            continue            # another copy's branch
-        named, readable = pull_remote(args)
-        source = named if named else _pull_source(directory)
-        if where is None or not readable or target is None \
-                or source != target:
-            return ("the same command pulls from a remote other than the "
-                    "one it pushes to, or from one it cannot name")
-    return ""
 
 
 def not_ours(directory: str, remote: str | None, revs: list,
@@ -570,30 +510,20 @@ def can_remember(payload: dict) -> bool:
 # ── Verdict ──────────────────────────────────────────────────────────
 
 def check(payload: dict) -> tuple | None:
-    """(kind, text), kind in {"deny", "unverified"}, or None = stay
-    silent."""
+    """("deny", text), or None = stay silent."""
     if payload.get("tool_name") != "Bash" or is_subagent(payload):
         return None
     cmd = (payload.get("tool_input") or {}).get("command", "") or ""
     if "push" not in cmd:
         return None
-    unread = ("Push check: could not read which commits go out ({}). If "
-              "another session or agent works in that copy, look at what "
-              "was pushed.")
     try:
         pushes = read_command(cmd, payload.get("cwd") or os.getcwd())
     except ValueError:
-        if not re.search(r"\bgit\b[^\n;&|]*\spush\b",
-                         strip_heredoc_bodies(cmd)):
-            return None
-        return "unverified", unread.format("the quoting does not parse")
-    ids, found, failed = None, [], None
-    for directory, args, moves in pushes:
+        return None
+    ids, found = None, []
+    for directory, args in pushes:
         remote, revs = pushed(args)
-        if not revs:
-            continue
-        if directory is None or any("$" in r for r in revs):
-            failed = "the command names it through a variable or option"
+        if not revs or directory is None or any("$" in r for r in revs):
             continue
         if is_exempt(directory):
             continue
@@ -602,18 +532,11 @@ def check(payload: dict) -> tuple | None:
         target = _target_remote(directory, remote)
         answer = not_ours(directory, target, revs, ids)
         if answer is None:
-            failed = f"git could not answer in {directory}"
             continue
-        why = unmovable(directory, target, moves) if moves else ""
-        if why:
-            failed = why
         named, total = answer
-        if unseen(named, payload) and not refused_before(named, payload):
-            if can_remember(payload):
-                found.append((directory, named, total))
-            else:
-                failed = (f"{len(named)} of {total} are not your own work "
-                          "and no record of a refusal can be kept")
+        if unseen(named, payload) and not refused_before(named, payload) \
+                and can_remember(payload):
+            found.append((directory, named, total))
     if found:
         lines = []
         for directory, named, total in found:
@@ -629,8 +552,6 @@ def check(payload: dict) -> tuple | None:
             "\nIf they are meant to go out, send the push again; it passes "
             "now that you have seen them. If not, do not push, and tell the "
             "user whose work is waiting.")
-    if failed:
-        return "unverified", unread.format(failed)
     return None
 
 
@@ -640,16 +561,9 @@ def main() -> int:
     except (json.JSONDecodeError, ValueError):
         return 0  # never fail the workflow on a hook parse error
     verdict = check(payload)
-    if verdict is None:
-        return 0
-    kind, text = verdict
-    if kind == "deny":
+    if verdict is not None:
         # mode-aware since 2026-12-14 (dg-48): a site can demote it
-        fire(text, source=_SOURCE, payload=payload)  # prints and exits
-    fire_log(_SOURCE, kind, text, payload)
-    print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "PreToolUse",
-        "additionalContext": f"[{_SOURCE}] {text}"}}))
+        fire(verdict[1], source=_SOURCE, payload=payload)  # prints, exits
     return 0
 
 
@@ -803,16 +717,21 @@ def _selftest() -> None:
     git(two, "config", "branch.main.pushRemote", "public")
     assert kind("git push", two) == "deny"
 
-    # Could not verify: said, never a deny, never silence.
+    # Could not verify: SILENT since 2026-12-20 (hook review: the
+    # advisory fired 122 times in a week and nobody acted on it). Run in
+    # the copy holding a foreign commit, where a read push WOULD deny,
+    # so silence here is the cut lane and not an empty outgoing set.
     for cmd in ("for r in a b; do git -C $r push; done",
                 "git commit -m x; git -C $UNKNOWN push",
                 f"git -C {tmp}/nowhere push", "git push origin $SHA:main",
                 f"GIT_DIR={foreign}/.git git push",
                 f"env GIT_DIR={foreign}/.git git push"):
-        assert kind(cmd, own) == "unverified", cmd
+        assert ask(cmd, foreign) is None, cmd
+    # A branch move before the push: the set read now is what is judged.
     for verb in ("checkout x", "switch x", "merge x", "cherry-pick x",
                  "rebase x", "reset --hard x"):
-        assert kind(f"git {verb} && git push", own) == "unverified", verb
+        assert ask(f"git {verb} && git push", own) is None, verb
+        assert kind(f"git {verb} && git push", foreign) == "deny", verb
 
     # 2026-12-20: the operator's commit-and-push shapes, as logged
     # (dispatch-guards-fires.jsonl, push-claim-reminder, from
@@ -846,8 +765,8 @@ def _selftest() -> None:
             assert kind(cmd, d) == "deny", (d.name, cmd)
     # A pull in ANOTHER copy does not move the pushed branch.
     assert ask(f"git -C {foreign} pull -q && git push -q", own) is None
-    # Still could-not-verify: a pull from another remote than the push
-    # target, a HEAD read in another copy, a real unknown variable.
+    # Not computable, and silent: a pull from another remote than the
+    # push target, a HEAD read in another copy, a real unknown variable.
     git(two, "config", "--unset", "branch.main.pushRemote")
     assert ask("git push origin main", two) is None
     for cmd in ("git pull -q public main && git push -q origin main",
@@ -858,15 +777,15 @@ def _selftest() -> None:
                 "\"$(git rev-parse HEAD):refs/heads/main\"",
                 "h=$(git -C x rev-parse HEAD); git push origin $h:main",
                 "git push -q origin $SHA:refs/heads/main"):
-        assert kind(cmd, two) == "unverified", cmd
+        assert ask(cmd, two) is None, cmd
     git(two, "config", "branch.main.remote", "public")
-    assert kind("git pull -q --rebase && git push -q origin main",
-                two) == "unverified"
+    assert ask("git pull -q --rebase && git push -q origin main",
+               two) is None
     git(two, "config", "branch.main.remote", "origin")
     assert ask("git pull -q --rebase && git push -q origin main",
                two) is None
     assert ask("git push && git checkout x", own) is None
-    assert kind("echo it's; git push", foreign) == "unverified"
+    assert ask("echo it's; git push", foreign) is None   # residue
 
     # Text that mentions a push is not one. Run where a push WOULD fire.
     for cmd in ('git commit -m "held, rides the next code push"',
@@ -964,9 +883,9 @@ def _selftest() -> None:
     assert '"deny"' in run_blind("s-2", "") and run_blind("s-2", "") == ""
     commit(blind, "theirs, newer", "session_peer")
     assert '"deny"' in run_blind() and run_blind() == ""
-    for _ in range(2):      # nothing can be remembered: said, not denied
+    for _ in range(2):      # nothing can be remembered: silent, no loop
         out = run_blind("s-3", log="/proc/nope/f.jsonl")
-        assert '"deny"' not in out and "could not read" in out, out
+        assert out == "", out
     modes = [json.loads(ln)["mode"] for ln in
              (tmp / "fires.jsonl").read_text().splitlines()]
     assert set(modes) == {"deny"} and len(modes) == 8, modes
