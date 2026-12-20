@@ -672,19 +672,19 @@ if __name__ == "__main__" and "--test" in sys.argv:
         assert guard_mode("dispatch-guards/x", default="warn") == "warn"
         with tempfile.NamedTemporaryFile("w", suffix=".json",
                                          delete=False, dir=td) as tf:
-            tf.write('{"guard_modes": {"amend-gate": "warn",'
+            tf.write('{"guard_modes": {"warn-gate": "warn",'
                      ' "push-gate": "bogus", "x-gate": "off"}}')
             cfg = tf.name
         os.environ["CLAUDE_DISPATCH_GUARDS_CONFIG"] = cfg
         _reset_policy_cache()
-        assert guard_mode("dispatch-guards/amend-gate") == "warn"
+        assert guard_mode("dispatch-guards/warn-gate") == "warn"
         assert guard_mode("dispatch-guards/x-gate") == "off"
         # malformed value → shipped default, never silence
         assert guard_mode("dispatch-guards/push-gate") == "deny"
         assert guard_mode("dispatch-guards/unlisted") == "deny"
 
         # ── fire(): deny / warn / off routing, each logged ──
-        def run_fire(default_mode="deny", source="dispatch-guards/amend-gate"):
+        def run_fire(default_mode="deny", source="dispatch-guards/warn-gate"):
             buf = io.StringIO()
             code = None
             with contextlib.redirect_stdout(buf):
@@ -697,7 +697,7 @@ if __name__ == "__main__" and "--test" in sys.argv:
                     code = e.code
             return code, buf.getvalue()
 
-        code, out = run_fire()  # amend-gate is warn per config above
+        code, out = run_fire()  # warn-gate is warn per config above
         assert code == 0
         j = json.loads(out)
         assert "additionalContext" in j["hookSpecificOutput"], j
@@ -718,7 +718,7 @@ if __name__ == "__main__" and "--test" in sys.argv:
         # default stays PreToolUse (dg-10). Each branch is a pair: the
         # named event arrives, and the unnamed call still says
         # PreToolUse. The warn/deny sources are the config's own
-        # (amend-gate = warn, unlisted = deny), so no mode is rebound.
+        # (warn-gate = warn, unlisted = deny), so no mode is rebound.
         # (own fire log, so the five-line log assertion below stays
         # about the fires it counts)
         _main_log = os.environ["CLAUDE_DISPATCH_GUARDS_FIRELOG"]
@@ -735,7 +735,7 @@ if __name__ == "__main__" and "--test" in sys.argv:
             os.environ["CLAUDE_DISPATCH_GUARDS_FIRELOG"] = _main_log
             return json.loads(buf.getvalue())["hookSpecificOutput"]
 
-        for _src, _kind in (("dispatch-guards/amend-gate", "warn"),
+        for _src, _kind in (("dispatch-guards/warn-gate", "warn"),
                             ("dispatch-guards/unlisted", "deny")):
             _named = run_fire_event(_src, event="Stop")
             assert _named["hookEventName"] == "Stop", (_kind, _named)
@@ -743,7 +743,7 @@ if __name__ == "__main__" and "--test" in sys.argv:
             assert _dflt["hookEventName"] == "PreToolUse", (_kind, _dflt)
         # the warn branch really was the warn branch, the deny the deny
         assert "additionalContext" in run_fire_event(
-            "dispatch-guards/amend-gate", event="Stop")
+            "dispatch-guards/warn-gate", event="Stop")
         assert run_fire_event("dispatch-guards/unlisted",
                               event="Stop")["permissionDecision"] == "deny"
 
@@ -784,7 +784,7 @@ if __name__ == "__main__" and "--test" in sys.argv:
         assert lines[4]["guard"] == "some-gate"
         assert lines[4]["session_id"] == "s3"
         assert lines[4]["agent_id"] == "a9"
-        assert lines[0]["guard"] == "amend-gate"
+        assert lines[0]["guard"] == "warn-gate"
         assert lines[0]["agent_id"] == "a1"
         assert len(lines[0]["reason"]) == _REASON_MAX  # truncated
         assert lines[3]["guard"] == "model-gate"
