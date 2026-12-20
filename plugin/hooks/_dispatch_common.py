@@ -485,6 +485,51 @@ def command_shape(payload: dict) -> str | None:
     return " ".join(shape)[:_SHAPE_MAX] or None
 
 
+# Heredoc opener: `<<` (optionally `<<-`) then the delimiter word,
+# bare or single/double quoted. No space is allowed between the
+# operator and the word — `a << b` in an arithmetic expression must
+# not read as an opener and swallow the rest of the command.
+_HEREDOC_OPEN_RE = re.compile(
+    r"(?<!<)<<(?!<)-?(?:'([^']*)'|\"([^\"]*)\"|([A-Za-z_][A-Za-z0-9_]*))")
+
+
+def strip_heredoc_bodies(cmd: str) -> str:
+    """Return `cmd` with every heredoc BODY removed, opener lines kept.
+
+    A `<<WORD … WORD` span is text being WRITTEN — a commit message,
+    a file — not command position, and the deny lane measurably
+    false-fired on one. The opener's own LINE stays: it is command
+    position, and a real fusion (`git commit -F - <<'EOF' && git
+    push`) lives there. The body runs from the end of the opener line
+    to a line whose stripped content equals the delimiter (which
+    subsumes `<<-`'s leading-tab stripping); an UNTERMINATED heredoc
+    strips to the end of the string. Several heredocs are handled
+    left to right. Accepted residue: a `<<` inside a quoted argument
+    can be misread as an opener."""
+    kept: list[str] = []
+    rest = cmd
+    while True:
+        m = _HEREDOC_OPEN_RE.search(rest)
+        if m is None:
+            kept.append(rest)
+            break
+        delim = next(g for g in m.groups() if g is not None)
+        nl = rest.find("\n", m.end())
+        if nl == -1:
+            kept.append(rest)  # opener with no body line after it
+            break
+        kept.append(rest[:nl + 1])
+        lines = rest[nl + 1:].split("\n")
+        rest = ""  # unterminated: the body runs to end of string
+        for i, line in enumerate(lines):
+            if line.strip() == delim:
+                rest = "\n".join(lines[i + 1:])
+                break
+        if not rest:
+            break
+    return "".join(kept)
+
+
 def _push_in_tokens(tokens: list) -> bool:
     """The argv-position predicate, in ONE home: a `git`/`gh` token plus
     a standalone `push` (or `--push`) token, minus the two exemptions.
@@ -545,14 +590,34 @@ def is_push_command(cmd: str) -> bool:
     quote characters attached, so on that path a quoted word matches
     only when it would have matched bare.
 
-    Accepted residue unchanged: unquoted standalone `push` words
-    (`git log --grep push`) still match on both paths; deliberate
-    obfuscation stays the session-cut check's net."""
+    Scope (2026-12-20, hook review: two of five sampled denies hit
+    text that only MENTIONED a push): heredoc BODIES are stripped first
+    (text being written, the opener line kept), and the git/gh token
+    and the push token must stand in ONE command of the chain —
+    `git commit -qm x; echo push` is no push. Commands split at
+    `; & | ( )` and newlines, on both paths.
+
+    Accepted residue: unquoted standalone `push` words in the git
+    command itself (`git log --grep push`) still match on both paths;
+    deliberate obfuscation stays the session-cut check's net."""
+    cmd = strip_heredoc_bodies(cmd)
     try:
-        tokens = shlex.split(cmd)
+        lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()\n")
+        lex.whitespace = " \t\r"
+        lex.whitespace_split = True
+        lex.commenters = ""
+        tokens = list(lex)
     except ValueError:
-        tokens = cmd.split()
-    return _push_in_tokens(tokens)
+        tokens = re.findall(r"[;&|()\n]+|[^\s;&|()]+", cmd)
+    command: list = []
+    for t in tokens + [";"]:
+        if re.fullmatch(r"[;&|()\n]+", t):
+            if _push_in_tokens(command):
+                return True
+            command = []
+        else:
+            command.append(t)
+    return False
 
 
 # ── Doctor (self-diagnosis; build dg-38) ──────────────────────────────────
@@ -908,6 +973,14 @@ if __name__ == "__main__" and "--test" in sys.argv:
     assert P("git remote set-url --push origin /x && git push # jane's")
     # (iv) an apostrophe cannot manufacture the git/gh token either
     assert not P("echo 'it's push time'")
+    # (v) 2026-12-20: a heredoc body is text, and the git token and
+    # the push token must share ONE command of the chain.
+    assert not P("cat > n <<'EOF'\nrun git push later\nEOF")
+    assert not P("git commit -qm x; echo push")
+    assert not P("git commit -qm x; echo it's push")      # fallback path
+    assert P("cat > n <<'EOF'\nbody\nEOF\ngit push")
+    assert P("git commit -F - <<'EOF' && git push\nbody\nEOF")
+    assert P("echo it's; git push")                       # fallback path
 
     print("_dispatch_common: all tests passed")
     sys.exit(0)

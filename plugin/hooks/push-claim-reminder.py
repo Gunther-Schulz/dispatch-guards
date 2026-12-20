@@ -90,56 +90,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from _dispatch_common import (fire, fire_log_path, is_subagent,  # noqa: E402
-                              policy, remote_session_ids)
+                              policy, remote_session_ids,
+                              strip_heredoc_bodies)
 
 _SOURCE = "dispatch-guards/push-claim-reminder"
 _GIT_TIMEOUT = 5.0
 _MAX_NAMED = 20
-
-# Heredoc opener: `<<` (optionally `<<-`) then the delimiter word,
-# bare or single/double quoted. No space is allowed between the
-# operator and the word — `a << b` in an arithmetic expression must
-# not read as an opener and swallow the rest of the command.
-_HEREDOC_OPEN_RE = re.compile(
-    r"(?<!<)<<(?!<)-?(?:'([^']*)'|\"([^\"]*)\"|([A-Za-z_][A-Za-z0-9_]*))")
-
-
-def strip_heredoc_bodies(cmd: str) -> str:
-    """Return `cmd` with every heredoc BODY removed, opener lines kept.
-
-    A `<<WORD … WORD` span is text being WRITTEN — a commit message,
-    a file — not command position, and the deny lane measurably
-    false-fired on one. The opener's own LINE stays: it is command
-    position, and a real fusion (`git commit -F - <<'EOF' && git
-    push`) lives there. The body runs from the end of the opener line
-    to a line whose stripped content equals the delimiter (which
-    subsumes `<<-`'s leading-tab stripping); an UNTERMINATED heredoc
-    strips to the end of the string. Several heredocs are handled
-    left to right. Accepted residue: a `<<` inside a quoted argument
-    can be misread as an opener."""
-    kept: list[str] = []
-    rest = cmd
-    while True:
-        m = _HEREDOC_OPEN_RE.search(rest)
-        if m is None:
-            kept.append(rest)
-            break
-        delim = next(g for g in m.groups() if g is not None)
-        nl = rest.find("\n", m.end())
-        if nl == -1:
-            kept.append(rest)  # opener with no body line after it
-            break
-        kept.append(rest[:nl + 1])
-        lines = rest[nl + 1:].split("\n")
-        rest = ""  # unterminated: the body runs to end of string
-        for i, line in enumerate(lines):
-            if line.strip() == delim:
-                rest = "\n".join(lines[i + 1:])
-                break
-        if not rest:
-            break
-    return "".join(kept)
-
 
 # ── Reading the command ──────────────────────────────────────────────
 

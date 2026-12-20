@@ -8,7 +8,8 @@ unpushed; pushing is the dispatcher's act, after verification.
 Detection: subagent context = presence of `agent_id` in the hook input
 (_dispatch_common, as-of 2026-07-18). Matching: the shared token matcher
 (_dispatch_common.is_push_command) — a `git`/`gh` token plus a
-standalone `push`/`--push` token; quoted text mentioning push (a commit
+standalone `push`/`--push` token in the same command of the chain,
+heredoc bodies stripped (2026-12-20); quoted text mentioning push (a commit
 message like "unpushed, dispatcher will push") does not deny — a deny on
 a legitimate commit trains the override reflex (2026-08-01 class, found
 via the reminder twin). `git stash push` (purely local) is exempt.
@@ -94,6 +95,23 @@ if __name__ == "__main__":
         assert check({**sub, "tool_input": {"command": "git remote add upstream https://example.invalid/r.git"}}) is None
         # but the exemption is token-scoped, not command-scoped
         assert check({**sub, "tool_input": {"command": "git remote set-url --push origin /dev/null && git push"}}) is not None
+        # 2026-12-20 (hook review: 2 of 5 fires hit text that only
+        # MENTIONED a push): a heredoc body is text being written, and a
+        # push word in another command of the chain is not git's.
+        def C(cmd):
+            return check({**sub, "tool_input": {"command": cmd}})
+        assert C("cat > notes.md <<'EOF'\nthe desk runs git push "
+                 "after review\nEOF") is None
+        assert C("git commit -F - <<'EOF'\nx\n\ngit push origin main "
+                 "is the desk's\nEOF") is None
+        assert C("git commit -qm x; echo push done") is None
+        assert C("git log -1 && printf 'push %s' ok") is None
+        # the real pushes around that text still deny
+        assert C("cat > n <<'EOF'\nbody\nEOF\ngit push") is not None
+        assert C("git commit -F - <<'EOF' && git push\nbody\nEOF") \
+            is not None
+        assert C("git commit -qm x; git push") is not None
+        assert C("echo push; git -C /x push origin main") is not None
         print("subagent-push-gate: all tests passed")
         sys.exit(0)
     sys.exit(main())
