@@ -130,7 +130,12 @@ here for everything below.
 
 ### Cost model and lineup
 
-Lineup as of 2026-12-14: Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5.
+Lineup as of 2026-12-23: Fable 5.2, Opus 5.6, Sonnet 5.6, Haiku 5.5.
+One tier up from sonnet is opus at LOW effort, not sonnet at a
+higher effort: at about the same cost per task ($1.42 against
+$1.40) opus low scored 58.7 and sonnet high 54.2 (Artificial
+Analysis index, read second-hand; list prices, a proxy for
+subscription use).
 The roles are in the site corpus (daily sonnet, review opus, top
 fable). There are no scores: the old ones rated models no longer in
 use, and nobody has rated these.
