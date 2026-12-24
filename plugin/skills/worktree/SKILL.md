@@ -195,9 +195,10 @@ hashes; the writer is the one that moves it.
   cherry-pick, or an explicit drop.
 - Reader/probe worktrees have no integration moment, so nothing
   else will remove them — but removal is TERMINAL: it closes the
-  agent's resume channel (harness binding, as of 2026-08-15), and a booked finding is the cheapest
-  place a follow-up question ever gets asked. Remove once the
-  findings are booked AND interrogated, never at booking.
+  agent's resume channel (harness binding, as of 2026-08-15), and
+  a booked finding is the cheapest place a follow-up question ever
+  gets asked. Remove once the findings are booked AND interrogated,
+  never at booking.
 
 ## Evolution
 
