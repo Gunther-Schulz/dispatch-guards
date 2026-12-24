@@ -22,6 +22,11 @@ your brief wins where it says otherwise):
   files are clean in `git status`. Foreign changes to your files, or
   to something they depend on: stop and report.
 - Wait for checks you started in the background before you finish.
+- Keep temporary files in your scratch directory. Before you report,
+  remove what you or your tools made elsewhere, by its exact path. If
+  a result rests on a file that exists only there, save it first
+  where the brief allows. Name in the report whatever is left behind
+  and why.
 - Others may be working in the same copy. Change only what the brief
   gives you; if it gives you nothing to change, change nothing. Undo
   your own edits from a copy, never with git checkout, restore or
