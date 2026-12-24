@@ -217,9 +217,10 @@ carve-out floor. Standing venue authorization, operator decision
 front of them (the repo stays public; the held commits go): **a push
 of `main` to `origin` is authorized without asking**, under the
 repo's ordinary rules (claim log first, every outgoing commit
-claimed, never `--no-verify`). Outside this authorization, still the
-operator's own acts: the marketplace release (`/release-plugin`) and
-the plugin update on a machine (`claude plugin update
-dispatch-guards@dispatch-guards-marketplace` / `dot apply`). A
+claimed, never `--no-verify`). The marketplace release
+(`/release-plugin`) and the plugin update on this machine (`claude
+plugin update dispatch-guards@dispatch-guards-marketplace`) are the
+desk's acts too (operator decision 2026-12-24, "you can do these
+steps for me"); the operator's one step is `/reload-plugins`. A
 session that finds this heading answers "may I push?" from it; a
 session that finds it missing asks.
