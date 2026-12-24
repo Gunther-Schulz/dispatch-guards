@@ -61,10 +61,11 @@ Three kinds of dispatch need less:
 - **Exhaustive comparison:** the enumeration form in
   `references/forms.md`.
 
-A hook adds the standing rules (`references/agent-rules.md`: report,
-gaps, commits) to every `general-purpose` and `claude` dispatch. Do
-not repeat them; the brief wins where it says otherwise. Other agent
-types, forks and Workflow scripts do not get them.
+A hook hands the standing rules (`references/agent-rules.md`:
+report, gaps, commits) to every `general-purpose` and `claude` agent
+at its start, beside the brief. Do not repeat them; the brief wins
+where it says otherwise. Other agent types and forks do not get
+them.
 
 Name each dispatch `<model>-<slug>`, so the operator sees the model.
 A name the hook has to repair changes the call, and auto mode then

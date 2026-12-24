@@ -764,24 +764,44 @@ def _read_agents() -> dict:
         return {}
 
 
-def record_agent(payload: dict, name, subagent_type) -> None:
-    """Note a dispatch's name and type, so SubagentStart (whose input
-    carries the name as agent_type, never the type) can tell a writing
-    agent from a read-only one. Never fails the gate."""
-    if not isinstance(name, str) or not name:
-        return
+def _update_agents(change) -> None:
+    """Read-modify-write the record under an exclusive lock, so
+    parallel dispatches in one message do not overwrite each other.
+    Never raises."""
     try:
-        d = _read_agents()
-        d[f"{payload.get('session_id') or ''}/{name}"] = subagent_type or ""
-        keep = dict(list(d.items())[-_AGENTS_KEEP:])
+        import fcntl
         path = agents_path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = f"{path}.{os.getpid()}.tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(keep, f)
-        os.replace(tmp, path)
-    except OSError:
+        with open(path + ".lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            d = _read_agents()
+            types = d.get("types") if isinstance(d.get("types"), dict) else {}
+            given = d.get("given") if isinstance(d.get("given"), list) else []
+            change(types, given)
+            out = {"types": dict(list(types.items())[-_AGENTS_KEEP:]),
+                   "given": given[-_AGENTS_KEEP:]}
+            tmp = f"{path}.{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(out, f)
+            os.replace(tmp, path)
+    except (OSError, ValueError, ImportError):
         pass
+
+
+def record_agent(payload: dict, name, subagent_type) -> None:
+    """Note a dispatch's name and type, so SubagentStart (whose input
+    carries a named agent's NAME as agent_type, never its type) can tell
+    a writing agent from a read-only one. Keyed by name alone: whether
+    SubagentStart sees the dispatcher's session_id is unprobed, and a
+    `<model>-<slug>` name rarely repeats. A re-recorded name moves to
+    the end, so the cut drops the oldest. Never fails the gate."""
+    if not isinstance(name, str) or not name:
+        return
+
+    def change(types, given):
+        types.pop(name, None)
+        types[name] = subagent_type or ""
+    _update_agents(change)
 
 
 def ruled_agent(payload: dict) -> bool:
@@ -793,9 +813,25 @@ def ruled_agent(payload: dict) -> bool:
     agent_type = payload.get("agent_type") or ""
     if agent_type in RULED_TYPES:
         return True
-    key = f"{payload.get('session_id') or ''}/{agent_type}"
-    d = _read_agents()
-    return key not in d or d[key] in RULED_TYPES
+    types = _read_agents().get("types") or {}
+    return agent_type not in types or types[agent_type] in RULED_TYPES
+
+
+def first_start(payload: dict) -> bool:
+    """True the first time an agent_id starts; a SendMessage resume
+    fires SubagentStart again (probe log 2026-12-24: the same agent_id
+    twice), and the rules from the first start are still in context."""
+    agent_id = payload.get("agent_id")
+    if not agent_id:
+        return True
+    seen = []
+
+    def change(types, given):
+        seen.append(agent_id in given)
+        if agent_id not in given:
+            given.append(agent_id)
+    _update_agents(change)
+    return not (seen and seen[0])
 
 if __name__ == "__main__" and "--doctor" in sys.argv:
     sys.exit(run_doctor())

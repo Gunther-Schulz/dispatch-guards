@@ -17,9 +17,12 @@ _dispatch_common): the rules go to the generic writing types
 (RULED_TYPES), named or not, and to a name with no record. The
 Claude-Agent trailer gets the agent's name, else its agent_id.
 
-Accepted residue: a SendMessage resume fires no SubagentStart, as it
-fired no Agent hook before; the rules from the first start stay in the
-agent's context. Never blocks; any error is a silent no-op.
+A SendMessage resume fires SubagentStart again for the same agent_id
+(probe log 2026-12-24); the rules go out on the first start only
+(first_start), since they stay in the agent's context. Agents a
+Workflow script starts: whether they fire SubagentStart is unprobed;
+one that does gets the rules unless its name was recorded. Never
+blocks; any error is a silent no-op.
 
 Self-test: standing-rules-start.py --test
 """
@@ -28,14 +31,14 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from _dispatch_common import (fire_log, ruled_agent,  # noqa: E402
-                              standing_rules, RULED_TYPES)
+from _dispatch_common import (fire_log, first_start,  # noqa: E402
+                              ruled_agent, standing_rules, RULED_TYPES)
 
 _SOURCE = "dispatch-guards/standing-rules-start"
 
 
 def context_for(payload: dict) -> str | None:
-    if not ruled_agent(payload):
+    if not ruled_agent(payload) or not first_start(payload):
         return None
     agent_type = payload.get("agent_type") or ""
     name = (payload.get("agent_id") or agent_type
@@ -97,13 +100,20 @@ if __name__ == "__main__" and "--test" in sys.argv:
     assert t and "`Claude-Agent: a9`" in t, t
     # a name with no record gets them (a missed rule costs more)
     assert context_for({**base, "agent_type": "opus-unknown"})
-    # another session's record does not leak
-    assert context_for({**base, "session_id": "s2",
-                        "agent_type": "sonnet-look"})
+    # a resume of the same agent_id gets them once only
+    assert context_for({**base, "agent_type": "opus-fix-tests",
+                        "agent_id": "a1"}) is None
+    # the record does not depend on the session id
+    assert context_for({**base, "session_id": "other",
+                        "agent_type": "sonnet-look"}) is None
+    # a re-recorded name takes its new type
+    record_agent(base, "sonnet-look", "general-purpose")
+    assert context_for({**base, "agent_type": "sonnet-look",
+                        "agent_id": "a2"})
     # the hook prints the SubagentStart shape
     import subprocess
     out = subprocess.run([sys.executable, os.path.realpath(__file__)],
-                         input=json.dumps({**base,
+                         input=json.dumps({**base, "agent_id": "a7",
                                            "agent_type": "opus-fix-tests"}),
                          capture_output=True, text=True).stdout
     h = json.loads(out)["hookSpecificOutput"]

@@ -344,9 +344,9 @@ def main() -> int:
         fire_log(_SOURCE, "block", error, payload)
         print(error, file=sys.stderr)
         return 2  # blocking; stderr goes back as feedback to the main agent
-    # Repairs: the name, and the standing rules under the brief. Both go
-    # out in ONE updatedInput, and together with the dialog where the
-    # tier asks for one. A rewrite that returned first used to skip it.
+    # Repair: the name, in ONE updatedInput together with the dialog where
+    # the tier asks for one (a rewrite that returned first used to skip
+    # it). The standing rules arrive at SubagentStart instead.
     new_input = dict(tool_input)
     model = tool_input.get("model")
     if tool_input.get("subagent_type") in ENFORCED_TYPES:
@@ -640,10 +640,10 @@ if __name__ == "__main__":
         _gate({"subagent_type": "Explore", "model": "sonnet",
                "name": "sonnet-x", "prompt": "Y"})
         _gate({"subagent_type": "statusline-setup", "prompt": "Y"})
-        _rec = json.load(open(_agents))
-        assert _rec.get("s1/opus-fix-tests") == "", _rec
-        assert _rec.get("s1/sonnet-x") == "Explore", _rec
-        assert _rec.get("s1/statusline-setup") == "statusline-setup", _rec
+        _rec = json.load(open(_agents))["types"]
+        assert _rec.get("opus-fix-tests") == "", _rec
+        assert _rec.get("sonnet-x") == "Explore", _rec
+        assert _rec.get("statusline-setup") == "statusline-setup", _rec
         with tempfile.NamedTemporaryFile("w", suffix=".json",
                                          delete=False) as _bad:
             _bad.write('{"max_message_chars": "9", "ask_models": ["fable"]}')
