@@ -27,22 +27,21 @@ Lanes, in order:
   the name, else the description. A leading word equal to the call's own
   model is stripped first; another model's word is information and
   stays.
-- STANDING RULES, verb REWRITE (2026-12-14). The dispatch skill's
-  `references/agent-rules.md` is appended to the prompt of the generic
-  types that can write (RULED_TYPES), once, with the session's own
-  `Claude-Session:` trailer, the agent's name for `Claude-Agent:` (the
-  push check tells agents' commits by it) and the site's message limit
-  filled in. It
-  replaces brief-reminder, which denied a brief until the dispatcher had
-  pasted a tail, and the hooks that nagged about the report. Delivery is
-  what this secures, never obedience.
+- STANDING RULES, moved out (2026-12-24). The rules were appended to
+  the prompt here (verb REWRITE, 2026-12-14). Under auto mode any
+  updatedInput makes the classifier refuse the call once ("a hook
+  changed this call's input"), so every dispatch cost a re-send. This
+  gate now only records each dispatch's name and type
+  (record_agent), and `standing-rules-start.py` hands the rules to the
+  agent at SubagentStart as additionalContext, the call unchanged.
+  A correctly named call now passes this gate with no rewrite.
 - ASK TIER, verb ASK. Every generic dispatch to a tier in `ask_models`
   (operator decision 2026-07-19, after a review harness fanned out eight
   top-tier agents unasked). The dialog is a veto on a decision already
   made.
 
-One output carries every repair, together with the dialog where one is
-due. Matching hooks each see the original call, so a second rewriting
+One output carries every repair (now only the name), together with the
+dialog where one is due. Matching hooks each see the original call, so a second rewriting
 hook would compete with this one; and from 2026-09-15 to 2026-12-14 the
 name rewrite returned before the ask lane, so a fable dispatch without a
 `fable-` name ran with no dialog.
@@ -64,7 +63,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from _dispatch_common import (ask, deny, doc_ref, fire_log,  # noqa: E402
-                              is_subagent, policy, remote_session_ids)
+                              is_subagent, policy, record_agent)
 from _dispatch_common import _DEFAULTS as DEFAULT_POLICY  # noqa: E402
 
 _SOURCE = "dispatch-guards/agent-model-gate"
@@ -72,47 +71,6 @@ _SOURCE = "dispatch-guards/agent-model-gate"
 # Generic types with no model pinning in their definition: here the choice
 # MUST be in the call. A missing subagent_type defaults to general-purpose.
 ENFORCED_TYPES = {"general-purpose", "Explore", "Plan", "claude", None, ""}
-
-# The generic types that can write; the standing rules go to these.
-RULED_TYPES = {"general-purpose", "claude", None, ""}
-_RULES_PATH = os.path.normpath(os.path.join(
-    os.path.dirname(os.path.realpath(__file__)),
-    "..", "skills", "dispatch", "references", "agent-rules.md"))
-_RULES_MARK = "Standing rules for this job"
-
-
-def standing_rules(payload: dict, name: str) -> str | None:
-    """references/agent-rules.md with its placeholders filled, or
-    None when the file cannot be read. Read at fire time, so the text
-    has one home."""
-    try:
-        with open(_RULES_PATH, encoding="utf-8") as f:
-            text = f.read().strip()
-    except OSError:
-        return None
-    ids = remote_session_ids(payload)
-    trailer = (f"and `Claude-Session: https://claude.ai/code/{ids[-1]}`."
-               if ids else "and any other trailer you were given.")
-    limit = policy()["max_message_chars"]
-    if not isinstance(limit, int) or limit <= 0:    # as the payload gate
-        limit = DEFAULT_POLICY["max_message_chars"]
-    return (text.replace("{max_chars}", f"{limit:,}")
-            .replace("{agent_name}", name)
-            .replace("{session_trailer}", trailer))
-
-
-def with_rules(tool_input: dict, payload: dict, name: str) -> str | None:
-    """The prompt with the standing rules appended, or None = leave it
-    (a type that gets none, no prompt, rules already there, or rules
-    unreadable)."""
-    prompt = tool_input.get("prompt")
-    if (tool_input.get("subagent_type") not in RULED_TYPES
-            or not isinstance(prompt, str) or not prompt.strip()
-            or _RULES_MARK in prompt):
-        return None
-    rules = standing_rules(payload, name)
-    return f"{prompt.rstrip()}\n\n{rules}" if rules else None
-
 
 def _allowed_models() -> set:
     return set(policy()["models"])
@@ -407,9 +365,10 @@ def main() -> int:
             fire_log(_SOURCE, "rewrite",
                      f"Model gate: rewrote name {old_name!r} -> "
                      f"{new_name!r}.", payload)
-        prompt = with_rules(tool_input, payload, new_input["name"])
-        if prompt is not None:
-            new_input["prompt"] = prompt
+    # an unnamed agent starts with its type as agent_type: record that too
+    record_agent(payload, new_input.get("name")
+                 or tool_input.get("subagent_type") or "general-purpose",
+                 tool_input.get("subagent_type"))
     changed = new_input != tool_input
     if needs_model_ask(tool_input):
         desc = (tool_input.get("description") or "").strip()
@@ -436,6 +395,9 @@ if __name__ == "__main__":
         os_mod = __import__("os")
         os_mod.environ["CLAUDE_DISPATCH_GUARDS_CONFIG"] = "/nonexistent"
         _reset_policy_cache()
+        # the agent record never touches the operator's real state file
+        os_mod.environ["CLAUDE_DISPATCH_GUARDS_AGENTS"] = os_mod.path.join(
+            tempfile.mkdtemp(), "agents.json")
         assert check({"subagent_type": "general-purpose"}) is not None
         assert check({}) is not None                          # default type, no model
         assert check({"subagent_type": "Explore", "model": "haiku",
@@ -654,63 +616,48 @@ if __name__ == "__main__":
             capture_output=True, text=True, env=env3)
         assert _proc3.returncode == 0, (_proc3.returncode, _proc3.stdout)
 
-        # ── Standing rules: appended once, in the same updatedInput as the
-        # name, never to a pinned or read-only type ──
+        # ── Standing rules left the call (2026-12-24): a correctly named
+        # call passes unchanged, a missing name is the only rewrite, and
+        # the gate records name -> type for standing-rules-start.py ──
+        _agents = os_mod.path.join(tempfile.mkdtemp(), "agents.json")
+        env3["CLAUDE_DISPATCH_GUARDS_AGENTS"] = _agents
         def _gate(ti, cfg=cfgp, **extra):
             env3["CLAUDE_DISPATCH_GUARDS_CONFIG"] = cfg
             out = _sp_test.run(
                 [sys.executable, os_mod.path.realpath(__file__)],
                 input=json.dumps({"tool_name": "Agent", "tool_input": ti,
-                                  **extra}),
+                                  "session_id": "s1", **extra}),
                 capture_output=True, text=True, env=env3).stdout
             return json.loads(out)["hookSpecificOutput"] if out else None
-        _tr = os_mod.path.join(tempfile.mkdtemp(), "t.jsonl")
-        with open(_tr, "w", encoding="utf-8") as _f:
-            for _s in ("session_old", "session_now"):
-                _f.write(json.dumps({"type": "attachment", "attachment": {
-                    "type": "remote_session_change",
-                    "url": f"https://claude.ai/code/{_s}"}}) + "\n")
-        env3.pop("CLAUDE_CODE_BRIDGE_SESSION_ID", None)
+        assert _gate({"model": "opus", "name": "opus-fix-tests",
+                      "description": "Fix tests", "prompt": "Do X.\n"}) is None
         _h = _gate({"model": "opus", "description": "Fix tests",
-                    "prompt": "Do X.\n"}, transcript_path=_tr)
-        _p = _h["updatedInput"]["prompt"]
-        assert _h["updatedInput"]["name"] == "opus-fix-tests"
+                    "prompt": "Do X.\n"})
+        assert _h["updatedInput"]["name"] == "opus-fix-tests", _h
+        assert _h["updatedInput"]["prompt"] == "Do X.\n", _h
         assert "permissionDecision" not in _h
-        assert _p.startswith("Do X.\n\nStanding rules for this job"), _p
-        assert "Claude-Session: https://claude.ai/code/session_now`" in _p
-        assert "session_old" not in _p and "{" not in _p, _p
-        assert "8,000 characters" in _p, _p
-        assert "`Claude-Agent: opus-fix-tests`" in _p, _p
-        # 2026-12-20 (stellwerk LEDGER): a named teammate's report fires
-        # no hook in the dispatching session, so the rounds reminder
-        # rides the report itself; the rules ask for it as the last line.
-        assert ("`Desk: draft, then rounds, before relaying or deciding "
-                "on this.`") in _p, _p
+        assert _gate(_h["updatedInput"]) is None   # second pass: no change
+        _gate({"subagent_type": "Explore", "model": "sonnet",
+               "name": "sonnet-x", "prompt": "Y"})
+        _gate({"subagent_type": "statusline-setup", "prompt": "Y"})
+        _rec = json.load(open(_agents))
+        assert _rec.get("s1/opus-fix-tests") == "", _rec
+        assert _rec.get("s1/sonnet-x") == "Explore", _rec
+        assert _rec.get("s1/statusline-setup") == "statusline-setup", _rec
         with tempfile.NamedTemporaryFile("w", suffix=".json",
                                          delete=False) as _bad:
             _bad.write('{"max_message_chars": "9", "ask_models": ["fable"]}')
         assert _gate({"model": "fable", "prompt": "Y"}, cfg=_bad.name)[
-            "permissionDecision"] == "ask"     # a malformed limit never
-        #                                        costs the dialog
-        # a second pass over the repaired call changes nothing
-        assert _gate(_h["updatedInput"], transcript_path=_tr) is None
-        assert "Claude-Session" not in _gate(
-            {"model": "opus", "name": "opus-x", "prompt": "Y"}
-        )["updatedInput"]["prompt"]                  # no id known: none made up
-        for _ti in ({"subagent_type": "Explore", "model": "sonnet",
-                     "name": "sonnet-x", "prompt": "Y"},
-                    {"subagent_type": "statusline-setup", "prompt": "Y"},
-                    {"subagent_type": "fork", "prompt": "Y"}):
-            assert _gate(_ti) is None, _ti
+            "permissionDecision"] == "ask"
         # The fable dialog survives a repair. Until 2026-12-14 the name
         # rewrite returned first and an unprefixed fable dispatch ran
         # without the dialog.
-        for _ti in ({"model": "fable", "prompt": "Y"},
-                    {"model": "fable", "name": "fable-x", "prompt": "Y"}):
-            _h = _gate(_ti)
-            assert _h["permissionDecision"] == "ask", _h
-            assert _h["updatedInput"]["name"].startswith("fable-"), _h
-            assert "Standing rules" in _h["updatedInput"]["prompt"], _h
+        _h = _gate({"model": "fable", "prompt": "Y"})
+        assert _h["permissionDecision"] == "ask", _h
+        assert _h["updatedInput"]["name"].startswith("fable-"), _h
+        _h = _gate({"model": "fable", "name": "fable-x", "prompt": "Y"})
+        assert _h["permissionDecision"] == "ask", _h
+        assert "updatedInput" not in _h or _h["updatedInput"] is None, _h
         os_mod.unlink = None  # noqa: keep tempfile (test artifact)
         # Workflow lane (2026-07-19): every Workflow launch asks.
         assert needs_workflow_ask({"tool_name": "Workflow"})

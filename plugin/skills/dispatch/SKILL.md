@@ -67,6 +67,8 @@ not repeat them; the brief wins where it says otherwise. Other agent
 types, forks and Workflow scripts do not get them.
 
 Name each dispatch `<model>-<slug>`, so the operator sees the model.
+A name the hook has to repair changes the call, and auto mode then
+refuses it once: the whole brief goes out twice.
 Before choosing the model, read `references/routing.md`. For several
 agents, say how many and on which model before you start them.
 
@@ -163,7 +165,9 @@ resumed.
 - Its files stay its own until it has reported. After that, do not
   build through old agents: any message resumes one, so a new
   decision goes into a new brief, and an agent you stopped gets no
-  message.
+  message. Once the report is checked, send a named agent
+  `{"type": "shutdown_request"}`. It does not end by itself: it
+  sits idle, and the operator's panel counts its time.
 - If your session ends first, write down for the successor what is
   running, its brief, and how to tell from the repo whether it
   landed.

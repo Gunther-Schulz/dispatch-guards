@@ -106,7 +106,7 @@ judgment on honest reporting, not on redesign.
    this lane did not create as a FOREIGN RED: a finding to report,
    never a `--no-verify` and never an override.
 7. **The report.** Close with the project's own report form if it
-   defines one, else with what the standing rules in the brief ask
+   defines one, else with what the standing rules you were given ask
    for (`../dispatch/references/agent-rules.md`): what was done, the
    checks with their real output, deviations with reasons, what is
    missing or unverified. "None" is a valid answer, silence is not.

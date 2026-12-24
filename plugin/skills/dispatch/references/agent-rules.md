@@ -1,5 +1,5 @@
-Standing rules for this job (added by the dispatch-guards plugin; the
-brief above wins where it says otherwise):
+Standing rules for this job (added by the dispatch-guards plugin;
+your brief wins where it says otherwise):
 
 - Your final message is your report. It reaches the dispatcher by
   itself, cut after 4,000 characters. If you need more, put the

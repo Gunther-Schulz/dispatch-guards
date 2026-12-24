@@ -101,6 +101,9 @@ EXCLUDED_STATEFUL = {
         "read off a repository's outgoing commits; its own --test builds "
         "the repositories and runs the script end to end. A stdin-only "
         "case would be a vacuous silent",
+    "standing-rules-start.py": "stateful since 2026-12-24: the verdict is "
+        "read off the agent record agent-model-gate writes at PreToolUse; "
+        "its own --test writes the record and runs the script end to end",
 }
 _NO_CASE_YET = "no corpus case yet; covered by its own --test only"
 UNCOVERED_DECLARED = {
@@ -197,6 +200,7 @@ def run_case(case: dict, tmp: Path, index: int) -> tuple[str, str, str]:
 
     env = dict(os.environ)
     env["CLAUDE_DISPATCH_GUARDS_FIRELOG"] = str(tmp / f"fires-{index}.jsonl")
+    env["CLAUDE_DISPATCH_GUARDS_AGENTS"] = str(tmp / f"agents-{index}.json")
     if "config" in case:
         cfg = tmp / f"config-{index}.json"
         cfg.write_text(json.dumps(case["config"]), encoding="utf-8")

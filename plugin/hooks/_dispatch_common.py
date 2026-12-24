@@ -712,6 +712,91 @@ def run_doctor() -> int:
     return 0
 
 
+
+# ── Standing rules for agents (moved here from agent-model-gate,
+# 2026-12-24): the gate records each dispatch, standing-rules-start.py
+# delivers the rules at SubagentStart. ──
+
+# The generic types that can write; the standing rules go to these.
+RULED_TYPES = {"general-purpose", "claude", None, ""}
+_RULES_PATH = os.path.normpath(os.path.join(
+    os.path.dirname(os.path.realpath(__file__)),
+    "..", "skills", "dispatch", "references", "agent-rules.md"))
+_AGENTS_KEEP = 200
+
+
+def standing_rules(payload: dict, name: str) -> str | None:
+    """references/agent-rules.md with its placeholders filled, or
+    None when the file cannot be read. Read at fire time, so the text
+    has one home."""
+    try:
+        with open(_RULES_PATH, encoding="utf-8") as f:
+            text = f.read().strip()
+    except OSError:
+        return None
+    ids = remote_session_ids(payload)
+    trailer = (f"and `Claude-Session: https://claude.ai/code/{ids[-1]}`."
+               if ids else "and any other trailer you were given.")
+    limit = policy()["max_message_chars"]
+    if not isinstance(limit, int) or limit <= 0:    # as the payload gate
+        limit = _DEFAULTS["max_message_chars"]
+    return (text.replace("{max_chars}", f"{limit:,}")
+            .replace("{agent_name}", name)
+            .replace("{session_trailer}", trailer))
+
+
+def agents_path() -> str:
+    """Where the gate records name -> subagent_type per session. Under
+    XDG state, never ~/.claude/ (every write there asks)."""
+    if p := os.environ.get("CLAUDE_DISPATCH_GUARDS_AGENTS"):
+        return p
+    state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser(
+        "~/.local/state")
+    return os.path.join(state, "claude", "dispatch-guards-agents.json")
+
+
+def _read_agents() -> dict:
+    try:
+        with open(agents_path(), encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def record_agent(payload: dict, name, subagent_type) -> None:
+    """Note a dispatch's name and type, so SubagentStart (whose input
+    carries the name as agent_type, never the type) can tell a writing
+    agent from a read-only one. Never fails the gate."""
+    if not isinstance(name, str) or not name:
+        return
+    try:
+        d = _read_agents()
+        d[f"{payload.get('session_id') or ''}/{name}"] = subagent_type or ""
+        keep = dict(list(d.items())[-_AGENTS_KEEP:])
+        path = agents_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(keep, f)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def ruled_agent(payload: dict) -> bool:
+    """True when the agent starting now gets the standing rules: an
+    unnamed generic agent (agent_type is its type), or a named one the
+    gate recorded as a generic writing type. A name with no record gets
+    them too: a missed rule costs more than one read-only agent reading
+    rules it will not need."""
+    agent_type = payload.get("agent_type") or ""
+    if agent_type in RULED_TYPES:
+        return True
+    key = f"{payload.get('session_id') or ''}/{agent_type}"
+    d = _read_agents()
+    return key not in d or d[key] in RULED_TYPES
+
 if __name__ == "__main__" and "--doctor" in sys.argv:
     sys.exit(run_doctor())
 

@@ -204,8 +204,9 @@ bench scores only the cases the corpus enumerates, so an unextended
 corpus reports clean on an untested lane.
 
 The rules every dispatched agent gets have ONE home,
-`plugin/skills/dispatch/references/agent-rules.md`; agent-model-gate
-reads it at fire time and fills `{max_chars}` and `{session_trailer}`.
+`plugin/skills/dispatch/references/agent-rules.md`; standing-rules-start
+reads it at fire time (SubagentStart) and fills `{max_chars}`,
+`{agent_name}` and `{session_trailer}`.
 
 ## Carve-outs
 
