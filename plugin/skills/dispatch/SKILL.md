@@ -53,8 +53,9 @@ it: there the goal counts, not the step.
 
 Three kinds of dispatch need less:
 
-- **Fresh review or verification:** the artifact and the question
-  only. Your reasoning would hand over your blind spot.
+- **Fresh review or verification:** the artifact, its goal, the
+  decisions it rests on and the maker's report. Leave out how it was
+  made and what you suspect: that hands over your blind spot.
 - **Lookup or sweep:** the facts to return and where to start. Ask
   for every hit to be accounted for, and name one hit the search must
   find, so that zero means zero.

@@ -209,9 +209,10 @@ works. Your corpus can word them however it likes:
   serialize. Integration (merge, push, publish) stays with the
   dispatcher, after verifying in the artifact itself. An agent's
   "done" is a claim; silence is never success.
-- **Fresh-context verification** — a verifier receives the artifact
-  and the question, never the dispatcher's reasoning, which would
-  hand it the blind spot it exists to escape.
+- **Fresh-context verification** — a verifier receives the artifact,
+  its goal, the decisions it rests on and the maker's report, never
+  the story of how it was made or what the dispatcher suspects, which
+  would hand it the blind spot it exists to escape.
 - **Done is the check's own output** — a completion claim carries
   the verifier's verbatim output, never a summary of it and never a
   launcher's exit status, which reports that a run happened rather
