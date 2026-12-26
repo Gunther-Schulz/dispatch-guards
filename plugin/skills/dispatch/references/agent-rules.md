@@ -21,6 +21,8 @@ your brief wins where it says otherwise):
   landed on top (`git log --oneline <base>..HEAD`) and that your
   files are clean in `git status`. Foreign changes to your files, or
   to something they depend on: stop and report.
+- Every step rereads your whole history: put related commands into
+  one call, and read excerpts instead of whole files.
 - Wait for checks you started in the background before you finish.
 - Keep temporary files in your scratch directory. Before you report,
   remove what you or your tools made elsewhere, by its exact path. If
